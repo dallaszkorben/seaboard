@@ -4,9 +4,25 @@ Networked GPS unit for seeBoard using ESP8266 D1 Mini, NEO-7M GPS module, and 0.
 
 ## Quick Start
 
-### Flash Firmware
+### Flash Firmware (Automated)
 
-**CRITICAL: Disconnect GPS cables (D3/D4) before flashing!**
+The easiest way — use the flash script from anywhere:
+
+```bash
+~/Projects/seeboard/tools/flash_gps.sh
+```
+
+The script will:
+- ✓ Check PlatformIO is installed
+- ✓ Check ESP8266 toolchain is available
+- ✓ Auto-detect USB port
+- ✓ Warn you to disconnect GPS cables (D3/D4) before upload
+- ✓ Build and upload firmware
+- ✓ Guide you through reconnection
+
+### Flash Firmware (Manual)
+
+Or flash manually from the firmware directory:
 
 ```bash
 cd /home/akoel/Projects/boat/general/Code/seeboard/esp8266-gps
@@ -14,8 +30,10 @@ cd /home/akoel/Projects/boat/general/Code/seeboard/esp8266-gps
 # Check USB port
 ls /dev/ttyUSB*
 
-# Update platformio.ini if needed (set correct USB port)
-# Then flash:
+# Important: disconnect GPS cables (D3/D4) before this step!
+# GPIO0 and GPIO2 conflict with bootloader during upload.
+
+# Build and upload:
 pio run --target upload
 
 # Watch for: ✓ [SUCCESS] Took XX seconds

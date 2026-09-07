@@ -9,7 +9,7 @@
 
 // ===== CONFIGURATION =====
 const char* SSID = "GREEN-BEAN";
-const char* PASSWORD = "";
+const char* PASSWORD = "12345678";
 const int GPS_BAUD = 9600;
 const int OLED_ADDR = 0x3C;
 const int OLED_WIDTH = 128;

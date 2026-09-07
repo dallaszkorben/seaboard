@@ -235,6 +235,29 @@ QSlider::handle:horizontal {
     border-radius: 9px;
 }
 """
+
+def _get_slider_multiplier(min_val, max_val, target_steps=1000):
+    """Calculate multiplier to achieve smooth slider dragging.
+    
+    Args:
+        min_val: slider minimum value
+        max_val: slider maximum value
+        target_steps: desired total steps for smooth dragging (default 1000)
+    
+    Returns:
+        multiplier to scale slider range to target_steps
+    
+    Example:
+        multiplier = _get_slider_multiplier(1, 8)  # returns 143
+        slider.setMinimum(1 * multiplier)
+        slider.setMaximum(8 * multiplier)
+    """
+    range_size = max_val - min_val
+    if range_size <= 0:
+        return 1
+    multiplier = target_steps // range_size
+    return max(1, multiplier)  # At least 1x
+
 # ============================================================================
 # CAMERA STREAMING - Same pattern as tkinter app
 # ============================================================================
@@ -1305,7 +1328,12 @@ class CoordsTab(QWidget):
         else:
             r, g, b = c, 0, x
         
-        return (int((r + m) * 255), int((g + m) * 255), int((b + m) * 255))
+        # Clamp to 0-255 range to ensure valid hex conversion
+        r = max(0, min(255, int((r + m) * 255)))
+        g = max(0, min(255, int((g + m) * 255)))
+        b = max(0, min(255, int((b + m) * 255)))
+        
+        return (r, g, b)
     
     def initUI(self):
         """
@@ -3248,19 +3276,20 @@ class ConfTab(QWidget):
         font_layout.addWidget(font_label)
         
         self.font_size_slider = QSlider(Qt.Horizontal)
-        self.font_size_slider.setMinimum(60)
-        self.font_size_slider.setMaximum(120)
+        self.font_size_slider.setMinimum(60 * _get_slider_multiplier(60, 120))
+        self.font_size_slider.setMaximum(120 * _get_slider_multiplier(60, 120))
+        self.font_size_slider.setTickPosition(QSlider.NoTicks)
         self.font_size_slider.setStyleSheet(SLIDER_STYLESHEET)
         font_size = self.config.get_int('gps', 'coord_font_size', default=65)
-        self.font_size_slider.setValue(font_size)
+        self.font_size_slider.setValue(font_size * _get_slider_multiplier(60, 120))
         
         self.font_size_slider.valueChanged.connect(self.save_config)
         font_layout.addWidget(self.font_size_slider)
         
-        self.font_size_value = QLabel(str(self.font_size_slider.value()))
+        self.font_size_value = QLabel(str(self.font_size_slider.value() // _get_slider_multiplier(60, 120)))
         self.font_size_value.setStyleSheet("font-size: 12px; color: #007AFF; font-weight: bold; min-width: 45px; text-align: right; border: none;")
         self.font_size_value.setAlignment(Qt.AlignRight)
-        self.font_size_slider.valueChanged.connect(lambda v: self.font_size_value.setText(str(v)))
+        self.font_size_slider.valueChanged.connect(lambda v: self.font_size_value.setText(str(v // _get_slider_multiplier(60, 120))))
         font_layout.addWidget(self.font_size_value)
         coord_layout.addLayout(font_layout)
         
@@ -3306,22 +3335,24 @@ class ConfTab(QWidget):
         meta_font_layout.addWidget(meta_font_label)
         
         self.meta_font_size_slider = QSlider(Qt.Horizontal)
-        self.meta_font_size_slider.setMinimum(8)
-        self.meta_font_size_slider.setMaximum(48)
+        self.meta_font_size_slider.setMinimum(8 * _get_slider_multiplier(8, 48))
+        self.meta_font_size_slider.setMaximum(48 * _get_slider_multiplier(8, 48))
+        self.meta_font_size_slider.setTickPosition(QSlider.NoTicks)
         self.meta_font_size_slider.setStyleSheet(SLIDER_STYLESHEET)
+        self.meta_font_size_slider._multiplier = _get_slider_multiplier(8, 48)
         try:
             meta_font_size = self.config.get_int('gps', 'meta_font_size', default=12)
-            self.meta_font_size_slider.setValue(meta_font_size)
+            self.meta_font_size_slider.setValue(meta_font_size * _get_slider_multiplier(8, 48))
         except:
-            self.meta_font_size_slider.setValue(12)
+            self.meta_font_size_slider.setValue(12 * _get_slider_multiplier(8, 48))
         
         self.meta_font_size_slider.valueChanged.connect(self.save_config)
         meta_font_layout.addWidget(self.meta_font_size_slider)
         
-        self.meta_font_size_value = QLabel(str(self.meta_font_size_slider.value()))
+        self.meta_font_size_value = QLabel(str(self.meta_font_size_slider.value() // _get_slider_multiplier(8, 48)))
         self.meta_font_size_value.setStyleSheet("font-size: 12px; color: #007AFF; font-weight: bold; min-width: 45px; text-align: right; border: none;")
         self.meta_font_size_value.setAlignment(Qt.AlignRight)
-        self.meta_font_size_slider.valueChanged.connect(lambda v: self.meta_font_size_value.setText(str(v)))
+        self.meta_font_size_slider.valueChanged.connect(lambda v: self.meta_font_size_value.setText(str(v // _get_slider_multiplier(8, 48))))
         meta_font_layout.addWidget(self.meta_font_size_value)
         meta_layout.addLayout(meta_font_layout)
         
@@ -3395,10 +3426,11 @@ class ConfTab(QWidget):
         
         saved_brightness = self.config.get_int('coords', 'bg_brightness', default=0)
         self.bg_brightness_slider = QSlider(Qt.Horizontal)
-        self.bg_brightness_slider.setMinimum(0)
-        self.bg_brightness_slider.setMaximum(100)
+        self.bg_brightness_slider.setMinimum(0 * _get_slider_multiplier(0, 100))
+        self.bg_brightness_slider.setMaximum(100 * _get_slider_multiplier(0, 100))
+        self.bg_brightness_slider.setTickPosition(QSlider.NoTicks)
         self.bg_brightness_slider.setStyleSheet(SLIDER_STYLESHEET)
-        self.bg_brightness_slider.setValue(saved_brightness)
+        self.bg_brightness_slider.setValue(saved_brightness * _get_slider_multiplier(0, 100))
         self.bg_brightness_slider.valueChanged.connect(self.on_bg_brightness_changed)
         self.bg_brightness_slider.valueChanged.connect(self.save_config)
         bg_slider_layout.addWidget(self.bg_brightness_slider)
@@ -3406,6 +3438,7 @@ class ConfTab(QWidget):
         self.bg_brightness_value = QLabel(f"{saved_brightness}")
         self.bg_brightness_value.setStyleSheet("font-size: 12px; color: #007AFF; font-weight: bold; min-width: 45px; text-align: right; border: none;")
         self.bg_brightness_value.setAlignment(Qt.AlignRight)
+        self.bg_brightness_slider.valueChanged.connect(lambda v: self.bg_brightness_value.setText(str(v // _get_slider_multiplier(0, 100))))
         bg_slider_layout.addWidget(self.bg_brightness_value)
         
         bg_layout.addLayout(bg_slider_layout)
@@ -3530,19 +3563,21 @@ class ConfTab(QWidget):
         path_width_layout.addWidget(path_width_label)
         
         self.path_width_slider = QSlider(Qt.Horizontal)
-        self.path_width_slider.setMinimum(1)
-        self.path_width_slider.setMaximum(8)
+        # Range 1-8 (7 steps) → multiply by _get_slider_multiplier for ~1000 total steps
+        self.path_width_slider.setMinimum(1 * _get_slider_multiplier(1, 8))
+        self.path_width_slider.setMaximum(8 * _get_slider_multiplier(1, 8))
+        self.path_width_slider.setTickPosition(QSlider.NoTicks)
         self.path_width_slider.setStyleSheet(SLIDER_STYLESHEET)
         path_width = self.config.get_int('map', 'path_width', default=1)
-        self.path_width_slider.setValue(path_width)
+        self.path_width_slider.setValue(path_width * _get_slider_multiplier(1, 8))
         
         self.path_width_slider.valueChanged.connect(self.save_config)
         path_width_layout.addWidget(self.path_width_slider)
         
-        self.path_width_value = QLabel(str(self.path_width_slider.value()))
+        self.path_width_value = QLabel(str(self.path_width_slider.value() // _get_slider_multiplier(1, 8)))
         self.path_width_value.setStyleSheet("font-size: 12px; color: #007AFF; font-weight: bold; min-width: 45px; text-align: right; border: none;")
         self.path_width_value.setAlignment(Qt.AlignRight)
-        self.path_width_slider.valueChanged.connect(lambda v: self.path_width_value.setText(str(v)))
+        self.path_width_slider.valueChanged.connect(lambda v: self.path_width_value.setText(str(v // _get_slider_multiplier(1, 8))))
         path_width_layout.addWidget(self.path_width_value)
         record_layout.addLayout(path_width_layout)
         
@@ -3553,19 +3588,21 @@ class ConfTab(QWidget):
         radius_layout.addWidget(radius_label)
         
         self.position_radius_slider = QSlider(Qt.Horizontal)
-        self.position_radius_slider.setMinimum(1)
-        self.position_radius_slider.setMaximum(10)
+        # Range 1-10 (9 steps) → multiply by _get_slider_multiplier for ~1000 total steps
+        self.position_radius_slider.setMinimum(1 * _get_slider_multiplier(1, 10))
+        self.position_radius_slider.setMaximum(10 * _get_slider_multiplier(1, 10))
+        self.position_radius_slider.setTickPosition(QSlider.NoTicks)
         self.position_radius_slider.setStyleSheet(SLIDER_STYLESHEET)
         position_radius = self.config.get_int('map', 'position_radius', default=2)
-        self.position_radius_slider.setValue(position_radius)
+        self.position_radius_slider.setValue(position_radius * _get_slider_multiplier(1, 10))
         
         self.position_radius_slider.valueChanged.connect(self.save_config)
         radius_layout.addWidget(self.position_radius_slider)
         
-        self.position_radius_value = QLabel(str(self.position_radius_slider.value()))
+        self.position_radius_value = QLabel(str(self.position_radius_slider.value() // _get_slider_multiplier(1, 10)))
         self.position_radius_value.setStyleSheet("font-size: 12px; color: #007AFF; font-weight: bold; min-width: 45px; text-align: right; border: none;")
         self.position_radius_value.setAlignment(Qt.AlignRight)
-        self.position_radius_slider.valueChanged.connect(lambda v: self.position_radius_value.setText(str(v)))
+        self.position_radius_slider.valueChanged.connect(lambda v: self.position_radius_value.setText(str(v // _get_slider_multiplier(1, 10))))
         radius_layout.addWidget(self.position_radius_value)
         record_layout.addLayout(radius_layout)
         
@@ -3576,19 +3613,20 @@ class ConfTab(QWidget):
         pos_font_layout.addWidget(pos_font_label)
         
         self.position_font_size_slider = QSlider(Qt.Horizontal)
-        self.position_font_size_slider.setMinimum(6)
-        self.position_font_size_slider.setMaximum(16)
+        self.position_font_size_slider.setMinimum(6 * _get_slider_multiplier(6, 16))
+        self.position_font_size_slider.setMaximum(16 * _get_slider_multiplier(6, 16))
+        self.position_font_size_slider.setTickPosition(QSlider.NoTicks)
         self.position_font_size_slider.setStyleSheet(SLIDER_STYLESHEET)
         position_font_size = self.config.get_int('map', 'position_font_size', default=8)
-        self.position_font_size_slider.setValue(position_font_size)
+        self.position_font_size_slider.setValue(position_font_size * _get_slider_multiplier(6, 16))
         
         self.position_font_size_slider.valueChanged.connect(self.save_config)
         pos_font_layout.addWidget(self.position_font_size_slider)
         
-        self.position_font_size_value = QLabel(str(self.position_font_size_slider.value()))
+        self.position_font_size_value = QLabel(str(self.position_font_size_slider.value() // _get_slider_multiplier(6, 16)))
         self.position_font_size_value.setStyleSheet("font-size: 12px; color: #007AFF; font-weight: bold; min-width: 45px; text-align: right; border: none;")
         self.position_font_size_value.setAlignment(Qt.AlignRight)
-        self.position_font_size_slider.valueChanged.connect(lambda v: self.position_font_size_value.setText(str(v)))
+        self.position_font_size_slider.valueChanged.connect(lambda v: self.position_font_size_value.setText(str(v // _get_slider_multiplier(6, 16))))
         pos_font_layout.addWidget(self.position_font_size_value)
         record_layout.addLayout(pos_font_layout)
         
@@ -3610,11 +3648,12 @@ class ConfTab(QWidget):
         
         saved_grace_period = self.config.get_int('camera_settings', 'grace_period_seconds', default=10)
         self.grace_period_slider = QSlider(Qt.Horizontal)
-        self.grace_period_slider.setMinimum(1)
-        self.grace_period_slider.setMaximum(60)
+        self.grace_period_slider.setMinimum(1 * _get_slider_multiplier(1, 60))
+        self.grace_period_slider.setMaximum(60 * _get_slider_multiplier(1, 60))
+        self.grace_period_slider.setTickPosition(QSlider.NoTicks)
         self.grace_period_slider.setStyleSheet(SLIDER_STYLESHEET)
         self.grace_period_slider.blockSignals(True)
-        self.grace_period_slider.setValue(saved_grace_period)
+        self.grace_period_slider.setValue(saved_grace_period * _get_slider_multiplier(1, 60))
         self.grace_period_slider.blockSignals(False)
         self.grace_period_slider.valueChanged.connect(self.on_grace_period_changed)
         self.grace_period_slider.valueChanged.connect(self.on_grace_period_released)
@@ -3623,6 +3662,7 @@ class ConfTab(QWidget):
         self.grace_period_value = QLabel(f"{saved_grace_period}s")
         self.grace_period_value.setStyleSheet("font-size: 12px; color: #007AFF; font-weight: bold; min-width: 45px; text-align: right; border: none;")
         self.grace_period_value.setAlignment(Qt.AlignRight)
+        self.grace_period_slider.valueChanged.connect(lambda v: self.grace_period_value.setText(f"{v // _get_slider_multiplier(1, 60)}s"))
         grace_period_layout.addWidget(self.grace_period_value)
         
         camera_section.add_layout(grace_period_layout)
@@ -3635,11 +3675,12 @@ class ConfTab(QWidget):
         
         saved_label_font_size = self.config.get_int('camera_settings', 'label_font_size', default=16)
         self.camera_label_font_size_slider = QSlider(Qt.Horizontal)
-        self.camera_label_font_size_slider.setMinimum(8)
-        self.camera_label_font_size_slider.setMaximum(32)
+        self.camera_label_font_size_slider.setMinimum(8 * _get_slider_multiplier(8, 32))
+        self.camera_label_font_size_slider.setMaximum(32 * _get_slider_multiplier(8, 32))
+        self.camera_label_font_size_slider.setTickPosition(QSlider.NoTicks)
         self.camera_label_font_size_slider.setStyleSheet(SLIDER_STYLESHEET)
         self.camera_label_font_size_slider.blockSignals(True)
-        self.camera_label_font_size_slider.setValue(saved_label_font_size)
+        self.camera_label_font_size_slider.setValue(saved_label_font_size * _get_slider_multiplier(8, 32))
         self.camera_label_font_size_slider.blockSignals(False)
         self.camera_label_font_size_slider.valueChanged.connect(self.save_config)
         font_size_layout.addWidget(self.camera_label_font_size_slider)
@@ -3647,7 +3688,7 @@ class ConfTab(QWidget):
         self.camera_label_font_size_value = QLabel(f"{saved_label_font_size}px")
         self.camera_label_font_size_value.setStyleSheet("font-size: 12px; color: #007AFF; font-weight: bold; min-width: 45px; text-align: right; border: none;")
         self.camera_label_font_size_value.setAlignment(Qt.AlignRight)
-        self.camera_label_font_size_slider.valueChanged.connect(lambda v: self.camera_label_font_size_value.setText(f"{v}px"))
+        self.camera_label_font_size_slider.valueChanged.connect(lambda v: self.camera_label_font_size_value.setText(f"{v // _get_slider_multiplier(8, 32)}px"))
         font_size_layout.addWidget(self.camera_label_font_size_value)
         camera_section.add_layout(font_size_layout)
         
@@ -3855,7 +3896,12 @@ class ConfTab(QWidget):
         else:
             r, g, b = c, 0, x
         
-        return (int((r + m) * 255), int((g + m) * 255), int((b + m) * 255))
+        # Clamp to 0-255 range to ensure valid hex conversion
+        r = max(0, min(255, int((r + m) * 255)))
+        g = max(0, min(255, int((g + m) * 255)))
+        b = max(0, min(255, int((b + m) * 255)))
+        
+        return (r, g, b)
     
     def on_rec_color_selected(self, color_name):
         """Handle recording path color selection"""
@@ -4050,12 +4096,12 @@ class ConfTab(QWidget):
     
     def on_grace_period_changed(self, value):
         """Handle grace period slider change - update display value"""
-        self.grace_period_value.setText(f"{value}s")
+        self.grace_period_value.setText(f"{value // _get_slider_multiplier(1, 60)}s")
     
     def on_grace_period_released(self):
         """Handle grace period slider release - save to config immediately"""
         value = self.grace_period_slider.value()
-        self.config.set_value('camera_settings', 'grace_period_seconds', str(value))
+        self.config.set_value('camera_settings', 'grace_period_seconds', str(value // _get_slider_multiplier(1, 60)))
     
     def set_camera_label_color(self, color_name):
         """Set camera label color and update button styling"""
@@ -4261,14 +4307,14 @@ class ConfTab(QWidget):
         self.config.set_value('gps', 'show_dms_decimals', str(self.dms_checkbox.isChecked()))
         gps_core.SHOW_DMS_DECIMALS = self.dms_checkbox.isChecked()
         
-        # Coordinate font size
-        self.config.set_value('gps', 'coord_font_size', str(self.font_size_slider.value()))
+        # Coordinate font size (divide by multiplier)
+        self.config.set_value('gps', 'coord_font_size', str(self.font_size_slider.value() // _get_slider_multiplier(60, 120)))
         
         # Coordinate color
         self.config.set_value('gps', 'coord_color', self.selected_coord_color)
         
-        # Metadata font size
-        self.config.set_value('gps', 'meta_font_size', str(self.meta_font_size_slider.value()))
+        # Metadata font size (divide by multiplier)
+        self.config.set_value('gps', 'meta_font_size', str(self.meta_font_size_slider.value() // _get_slider_multiplier(8, 48)))
         
         # Metadata color
         self.config.set_value('gps', 'meta_color', self.selected_meta_color)
@@ -4276,19 +4322,19 @@ class ConfTab(QWidget):
         # Background color and brightness
         self.config.ensure_section('coords')
         self.config.set_value('coords', 'bg_color', self.selected_bg_color)
-        self.config.set_value('coords', 'bg_brightness', str(self.bg_brightness_slider.value()))
+        self.config.set_value('coords', 'bg_brightness', str(self.bg_brightness_slider.value() // _get_slider_multiplier(0, 100)))
         
         # Map time-based sampling
         self.config.ensure_section('map')
         self.config.set_value('map', 'time_based_sampling', self.selected_time)
         self.config.set_value('map', 'recording_color', self.selected_rec_color)
-        self.config.set_value('map', 'position_radius', str(self.position_radius_slider.value()))
-        self.config.set_value('map', 'position_font_size', str(self.position_font_size_slider.value()))
-        self.config.set_value('map', 'path_width', str(self.path_width_slider.value()))
+        self.config.set_value('map', 'position_radius', str(self.position_radius_slider.value() // _get_slider_multiplier(1, 10)))
+        self.config.set_value('map', 'position_font_size', str(self.position_font_size_slider.value() // _get_slider_multiplier(6, 16)))
+        self.config.set_value('map', 'path_width', str(self.path_width_slider.value() // _get_slider_multiplier(1, 8)))
         
         # Camera settings (label font size and color)
         self.config.ensure_section('camera_settings')
-        self.config.set_value('camera_settings', 'label_font_size', str(self.camera_label_font_size_slider.value()))
+        self.config.set_value('camera_settings', 'label_font_size', str(self.camera_label_font_size_slider.value() // _get_slider_multiplier(8, 32)))
         # Find selected camera label color
         for color_name, btn in self.camera_label_color_buttons.items():
             if '3px solid' in btn.styleSheet():
@@ -4586,8 +4632,8 @@ class PathsTab(QWidget):
                 # Trigger map re-render to show/hide the path
                 # Find the MapTab and request a render
                 if hasattr(self, 'main_window') and self.main_window:
-                    if hasattr(self.main_window, 'map_tab'):
-                        self.main_window.map_tab.render_map()
+                    if hasattr(self.main_window, 'map_tab') and hasattr(self.main_window.map_tab, 'canvas'):
+                        self.main_window.map_tab.canvas.render_map()
         except Exception as e:
             print(f"[PATHS] Error toggling path visibility {path_id}: {e}")
     
@@ -4625,8 +4671,8 @@ class PathsTab(QWidget):
                     dialog.close()
                     self.refresh_paths()
                     # Trigger map re-render to show updated color
-                    if self.main_window and hasattr(self.main_window, 'map_tab'):
-                        self.main_window.map_tab.render_map()
+                    if self.main_window and hasattr(self.main_window, 'map_tab') and hasattr(self.main_window.map_tab, 'canvas'):
+                        self.main_window.map_tab.canvas.render_map()
             
             for color_name, color_hex in colors.items():
                 btn = QPushButton(color_name)
