@@ -820,6 +820,11 @@ class MapCanvas(QGraphicsView):
     def render_map(self):
         """Render map with pan offset applied. Implements 1:1 pixel-to-map panning.
         
+        TEMPORARY: Disabled render_map on RP to debug CPU loop.
+        """
+        # Skip rendering entirely - for debugging CPU loop on RP
+        return
+        
         PAN OFFSET RENDERING MECHANISM:
         1. Render an EXPANDED canvas (larger than display) centered on GPS/map center
         2. Expanded size = canvas + abs(pan_offset) + margin (extra ~100px for smooth pan)
