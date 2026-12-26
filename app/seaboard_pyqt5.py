@@ -1458,10 +1458,10 @@ class MapCanvas(QGraphicsView):
                 if hasattr(self, 'config') and self.config is not None:
                     finger_pan_enabled = self.config.get_bool('map', 'enable_finger_pan', default=False)
                 
-                # If finger panning is disabled, don't consume touch events
-                # This allows button clicks to work normally
+                # If finger panning is DISABLED, don't handle the touch at all
+                # Return False to let Qt route it to child widgets (buttons)
                 if not finger_pan_enabled:
-                    return super().event(event)
+                    return False
                 
                 # Finger panning is enabled - handle as pan gesture
                 touch_point = touch_event.touchPoints()[0]
