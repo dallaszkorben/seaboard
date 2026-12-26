@@ -1394,40 +1394,8 @@ class MapCanvas(QGraphicsView):
         else:
             super().keyPressEvent(event)
     
-    def _touch_point_on_button(self, pos):
-        """Check if a touch point (widget coordinates) is on any overlay button.
-        
-        Returns True if the touch is on a button widget, False otherwise.
-        This allows button clicks to pass through without being consumed by map panning.
-        """
-        # Check all button widgets
-        button_widgets = [
-            getattr(self, 'btn_zoom_plus', None),
-            getattr(self, 'btn_zoom_minus', None),
-            getattr(self, 'btn_pan_up_overlay', None),
-            getattr(self, 'btn_pan_down_overlay', None),
-            getattr(self, 'btn_pan_left_overlay', None),
-            getattr(self, 'btn_pan_right_overlay', None),
-            getattr(self, 'btn_recenter_overlay', None),
-        ]
-        
-        for btn in button_widgets:
-            if btn is None:
-                continue
-            # Get button geometry in widget coordinates
-            btn_rect = btn.geometry()
-            # pos is in MapCanvas coordinates, same as button coordinates
-            if btn_rect.contains(pos):
-                return True
-        
-        return False
-    
     def event(self, event):
-        """Handle touch events - pan with 1 finger, zoom with 2 fingers.
-        
-        IMPORTANT: Check if touch is on a button FIRST. If so, don't consume the event
-        and let Qt route it to the button widget normally.
-        """
+        """Handle touch events - pan with 1 finger, zoom with 2 fingers."""
         from PyQt5.QtCore import QEvent
         import math
         
@@ -1438,14 +1406,6 @@ class MapCanvas(QGraphicsView):
                 return super().event(event)
             
             num_fingers = len(touch_event.touchPoints())
-            touch_point = touch_event.touchPoints()[0]
-            pos = touch_point.pos().toPoint()
-            
-            # CHECK IF TOUCH IS ON A BUTTON - if so, don't consume it
-            # Let Qt's normal event routing handle button clicks
-            if self._touch_point_on_button(pos):
-                # Touch is on a button - don't consume, let it propagate
-                return super().event(event)
             
             # ──── PINCH-TO-ZOOM (2+ fingers) ────
             if num_fingers >= 2:
@@ -1490,8 +1450,10 @@ class MapCanvas(QGraphicsView):
                     event.accept()
                     return True
             
-            # ──── SINGLE FINGER PAN (not on button) ────
+            # ──── SINGLE FINGER PAN ────
             elif num_fingers == 1:
+                touch_point = touch_event.touchPoints()[0]
+                pos = touch_point.pos().toPoint()
                 
                 if event.type() == QEvent.TouchBegin:
                     # Start pan with first touch
