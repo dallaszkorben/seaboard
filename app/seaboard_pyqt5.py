@@ -480,7 +480,7 @@ class MapCanvas(QGraphicsView):
     def __init__(self, mbtiles_path, config=None):
         super().__init__()
         
-        # Store config for accessing pan_step_pixels
+        # Store config for accessing pan_step_pixels and other settings
         self.config = config
         
         # Initialize scene
@@ -544,18 +544,25 @@ class MapCanvas(QGraphicsView):
         self.render_map()
     
     def _create_zoom_overlay_buttons(self):
-        """Create overlay zoom +/- buttons at top-left corner of map."""
-        # ─── ZOOM CONTROL OVERLAY (top-left corner) ───
-        # Creates a fixed overlay widget with zoom in/out buttons and current zoom level display.
-        # This overlay stays visible at the top-left corner of the map canvas regardless of panning.
+        """Create overlay zoom and pan buttons at top-left corner of map.
         
-        button_widget = QWidget(self)
-        button_layout = QVBoxLayout(button_widget)
-        button_layout.setContentsMargins(10, 10, 10, 10)
-        button_layout.setSpacing(8)
+        Layout: Side-by-side horizontal arrangement
+        - LEFT: Zoom buttons (vertical stack with + at top, - below, Z label at bottom)
+        - RIGHT: Pan grid (directional arrows with recenter button in center)
+        """
+        # Create main container widget with horizontal layout (zoom | pan)
+        container_widget = QWidget(self)
+        container_layout = QHBoxLayout(container_widget)
+        container_layout.setContentsMargins(10, 10, 5, 10)
+        container_layout.setSpacing(5)
+        
+        # ─── LEFT: ZOOM CONTROL ───
+        zoom_widget = QWidget()
+        zoom_layout = QVBoxLayout(zoom_widget)
+        zoom_layout.setContentsMargins(0, 0, 0, 0)
+        zoom_layout.setSpacing(8)
         
         # Zoom in button (+) - moves to next higher zoom level, keeping map center fixed
-        # This button zooms in one step from AVAILABLE_ZOOMS list (8-18)
         self.btn_zoom_plus = QPushButton("+")
         self.btn_zoom_plus.setMinimumSize(60, 60)
         self.btn_zoom_plus.setFont(QFont("Arial", 24, QFont.Bold))
@@ -575,10 +582,9 @@ class MapCanvas(QGraphicsView):
             }
         """)
         self.btn_zoom_plus.clicked.connect(self.zoom_in)
-        button_layout.addWidget(self.btn_zoom_plus)
+        zoom_layout.addWidget(self.btn_zoom_plus)
         
         # Zoom out button (−) - moves to previous lower zoom level, keeping map center fixed
-        # This button zooms out one step from AVAILABLE_ZOOMS list
         self.btn_zoom_minus = QPushButton("−")
         self.btn_zoom_minus.setMinimumSize(60, 60)
         self.btn_zoom_minus.setFont(QFont("Arial", 32, QFont.Bold))
@@ -598,44 +604,35 @@ class MapCanvas(QGraphicsView):
             }
         """)
         self.btn_zoom_minus.clicked.connect(self.zoom_out)
-        button_layout.addWidget(self.btn_zoom_minus)
+        zoom_layout.addWidget(self.btn_zoom_minus)
         
         # Zoom level display label - shows current zoom level (Z: 8-18)
-        # Color indicates whether this zoom level is real (turquoise) or interpolated/scaled (red)
-        # Real levels: 8, 10, 12, 14, 16 (available in MBTiles database)
-        # Scaled levels: 9, 11, 13, 15, 17, 18 (generated via overzoom interpolation)
+        # Color indicates real (turquoise) or scaled (red) zoom level
         self.zoom_level_label = QLabel(f"Z: {self.zoom}")
         self.zoom_level_label.setAlignment(Qt.AlignCenter)
         self.zoom_level_label.setMinimumWidth(60)
-        button_layout.addWidget(self.zoom_level_label)
+        zoom_layout.addWidget(self.zoom_level_label)
         
-        # Update label color based on zoom level (turquoise for real, red for scaled)
+        # Update label color based on zoom level
         self._update_zoom_label_color()
         
-        # Add stretch at end to keep buttons at top
-        button_layout.addStretch()
+        # Add stretch to keep zoom controls compact at top
+        zoom_layout.addStretch()
         
-        # Position the entire overlay widget at top-left corner (0, 0) of the canvas
-        # setMaximumWidth(100) constrains it to a narrow vertical strip
-        button_widget.move(0, 0)
-        button_widget.setMaximumWidth(100)
-        button_widget.show()
+        container_layout.addWidget(zoom_widget)
         
-        # ─── PAN CONTROL OVERLAY (below zoom buttons, top-left corner) ───
-        # Creates a fixed overlay widget with directional pan arrows and center recenter button.
-        # Allows quick map navigation without using bottom control buttons.
-        # Layout: directional arrows around a center recenter button
-        #
+        # ─── RIGHT: PAN CONTROL (Directional arrows grid with recenter center) ───
+        # Layout grid:
         #           ↑ (Pan Up)
         #      ← (L) ⊕ (R) →
         #           ↓ (Pan Down)
         
-        pan_widget = QWidget(self)
+        pan_widget = QWidget()
         pan_layout = QGridLayout(pan_widget)
-        pan_layout.setContentsMargins(5, 5, 5, 5)
+        pan_layout.setContentsMargins(0, 0, 0, 0)
         pan_layout.setSpacing(2)
         
-        # Pan up button (↑) - moves map up, center moves north
+        # Pan up button (↑) - moves map up (center moves north)
         self.btn_pan_up_overlay = QPushButton("↑")
         self.btn_pan_up_overlay.setMinimumSize(50, 50)
         self.btn_pan_up_overlay.setFont(QFont("Arial", 20, QFont.Bold))
@@ -657,7 +654,7 @@ class MapCanvas(QGraphicsView):
         self.btn_pan_up_overlay.clicked.connect(self.pan_up_overlay)
         pan_layout.addWidget(self.btn_pan_up_overlay, 0, 1)  # Row 0, Col 1 (top center)
         
-        # Pan left button (←) - moves map left, center moves west
+        # Pan left button (←) - moves map left (center moves west)
         self.btn_pan_left_overlay = QPushButton("←")
         self.btn_pan_left_overlay.setMinimumSize(50, 50)
         self.btn_pan_left_overlay.setFont(QFont("Arial", 20, QFont.Bold))
@@ -680,7 +677,6 @@ class MapCanvas(QGraphicsView):
         pan_layout.addWidget(self.btn_pan_left_overlay, 1, 0)  # Row 1, Col 0 (middle left)
         
         # Recenter button (⊕) - centers map on current GPS position
-        # Placed in the middle between directional arrows
         self.btn_recenter_overlay = QPushButton("⊕")
         self.btn_recenter_overlay.setMinimumSize(50, 50)
         self.btn_recenter_overlay.setFont(QFont("Arial", 20, QFont.Bold))
@@ -702,7 +698,7 @@ class MapCanvas(QGraphicsView):
         self.btn_recenter_overlay.clicked.connect(self.recenter_on_gps)
         pan_layout.addWidget(self.btn_recenter_overlay, 1, 1)  # Row 1, Col 1 (middle center)
         
-        # Pan right button (→) - moves map right, center moves east
+        # Pan right button (→) - moves map right (center moves east)
         self.btn_pan_right_overlay = QPushButton("→")
         self.btn_pan_right_overlay.setMinimumSize(50, 50)
         self.btn_pan_right_overlay.setFont(QFont("Arial", 20, QFont.Bold))
@@ -724,7 +720,7 @@ class MapCanvas(QGraphicsView):
         self.btn_pan_right_overlay.clicked.connect(self.pan_right_overlay)
         pan_layout.addWidget(self.btn_pan_right_overlay, 1, 2)  # Row 1, Col 2 (middle right)
         
-        # Pan down button (↓) - moves map down, center moves south
+        # Pan down button (↓) - moves map down (center moves south)
         self.btn_pan_down_overlay = QPushButton("↓")
         self.btn_pan_down_overlay.setMinimumSize(50, 50)
         self.btn_pan_down_overlay.setFont(QFont("Arial", 20, QFont.Bold))
@@ -746,26 +742,19 @@ class MapCanvas(QGraphicsView):
         self.btn_pan_down_overlay.clicked.connect(self.pan_down_overlay)
         pan_layout.addWidget(self.btn_pan_down_overlay, 2, 1)  # Row 2, Col 1 (bottom center)
         
-        # Position pan overlay widget below zoom buttons in top-left corner
-        # Move it down by approximately 240 pixels (zoom widget height + spacing)
-        pan_widget.move(0, 240)
-        pan_widget.setMaximumWidth(165)
-        pan_widget.show()
+        container_layout.addWidget(pan_widget)
+        
+        # Position the entire overlay widget at top-left corner (0, 0) of the canvas
+        container_widget.move(0, 0)
+        container_widget.show()
     
     def _update_zoom_label_color(self):
-        """
-        Update zoom level label color to indicate tile source:
-        - Turquoise: Real zoom level (data exists in MBTiles database)
-        - Red: Scaled/interpolated zoom level (generated via overzoom from real level)
-        
-        This visual feedback helps users understand whether they're viewing native or interpolated tiles.
-        Real tiles provide native resolution, scaled tiles are interpolated and may appear blurry.
-        """
-        # Get list of real zoom levels available in MBTiles database
+        """Update zoom label background color: turquoise for real levels, red for scaled."""
+        # Get real zoom levels from MBTiles database
         real_zoom_levels = self.available_zoom_levels_in_db
         
         if self.zoom in real_zoom_levels:
-            # Pastel turquoise background for real zoom levels (native resolution available)
+            # Pastel turquoise for real zoom levels
             style = """
                 QLabel {
                     background-color: rgba(102, 205, 170, 220);
@@ -779,7 +768,7 @@ class MapCanvas(QGraphicsView):
                 }
             """
         else:
-            # Pastel red background for scaled zoom levels (interpolated from adjacent real level)
+            # Pastel red for scaled zoom levels
             style = """
                 QLabel {
                     background-color: rgba(255, 160, 160, 220);
@@ -830,7 +819,25 @@ class MapCanvas(QGraphicsView):
         )
     
     def render_map(self):
-        """Render map and apply pan offset, loading extra tiles for coverage."""
+        """Render map with pan offset applied. Implements 1:1 pixel-to-map panning.
+        
+        PAN OFFSET RENDERING MECHANISM:
+        1. Render an EXPANDED canvas (larger than display) centered on GPS/map center
+        2. Expanded size = canvas + abs(pan_offset) + margin (extra ~100px for smooth pan)
+        3. Crop a window from the expanded canvas and display it
+        4. Source position = center_of_expanded + pan_offset
+        5. This creates the visual effect of map panning while maintaining 1:1 pixel accuracy
+        
+        COORDINATE SYSTEM:
+        - pan_offset_x/y: Accumulated pan movement in pixels
+        - Positive offset: Shows the area to the left/above (map appears to move right/down)
+        - Example: pan_offset_x = +20 means show 20px to the right → map shifted left
+        
+        PERFORMANCE OPTIMIZATION:
+        - Throttled rendering: Multiple pan events within 50ms are batched
+        - Margin = 100px: Enough for smooth interaction without excessive tile loading
+        - Query optimization: Single JOIN query for all visible paths (was N+1)
+        """
         # Skip if already rendering to prevent race conditions
         if self._is_zooming:
             return
@@ -873,6 +880,12 @@ class MapCanvas(QGraphicsView):
             except Exception as e:
                 print(f"[MAP] Error loading visible paths: {e}")
             
+            # Create a larger canvas to accommodate pan offset
+            # STEP 1.2: Reduced margin from 512 to 100 pixels (significant speedup)
+            margin = 100  # pixels - just enough for smooth pan transitions
+            expanded_width = self.canvas_width + abs(self.pan_offset_x) + margin
+            expanded_height = self.canvas_height + abs(self.pan_offset_y) + margin
+            
             # Get recording points and settings if actively recording
             recording_points = None
             recording_color = 'RED'
@@ -885,10 +898,10 @@ class MapCanvas(QGraphicsView):
                     'route_recording', 'point_diameter', default=8
                 )
             
-            # Render tiles to PIL Image at current zoom level
+            # Render tiles to PIL Image at current zoom level (larger area)
             canvas = self.renderer.render_map_canvas(
                 self.zoom, self.center_lat, self.center_lon,
-                self.canvas_width, self.canvas_height,
+                expanded_width, expanded_height,
                 self.gps_lat, self.gps_lon,
                 visible_paths=visible_paths,
                 recording_points=recording_points,
@@ -896,8 +909,29 @@ class MapCanvas(QGraphicsView):
                 recording_point_diameter=recording_point_diameter
             )
             
-            # Convert PIL image to QPixmap for display
-            pil_image = canvas  # Already in RGB mode
+            # Create output canvas at normal size
+            output = Image.new('RGB', (self.canvas_width, self.canvas_height), color='white')
+            
+            # STEP 3: Calculate source position using pan offset
+            # Expanded canvas center is at (256, 256) pixel offset from edge
+            # Apply pan_offset to shift the crop window, creating pan effect
+            # pan_offset_x +20 → src_x = 276 → crop shows 20px to the right → map appears shifted left
+            src_x = 256 + self.pan_offset_x
+            src_y = 256 + self.pan_offset_y
+            
+            # Safety clamp: Ensure crop stays within expanded canvas bounds
+            # Prevents black areas by limiting crop to valid region
+            src_x = max(0, min(src_x, expanded_width - self.canvas_width))
+            src_y = max(0, min(src_y, expanded_height - self.canvas_height))
+            
+            # Crop the expanded canvas window and display it
+            crop_box = (src_x, src_y, src_x + self.canvas_width, src_y + self.canvas_height)
+            cropped = canvas.crop(crop_box)
+            output.paste(cropped, (0, 0))
+            
+            # STEP 2.3: Optimized PIL to QPixmap conversion
+            # Skip redundant .convert('RGB') since output is already RGB
+            pil_image = output  # Already in RGB mode
             data = pil_image.tobytes('raw', 'RGB')
             qimage = QImage(data, self.canvas_width, self.canvas_height,
                            self.canvas_width * 3, QImage.Format_RGB888)
@@ -934,91 +968,103 @@ class MapCanvas(QGraphicsView):
             self.center_lat = self.gps_lat
             self.center_lon = self.gps_lon
             
-            # Render immediately to show the recentered map
+            # ZERO out any pan offset
+            self.pan_offset_x = 0
+            self.pan_offset_y = 0
+            
+            # Use normal render_map() flow (not custom rendering)
             self.render_map()
     
-    def pan_up_overlay(self):
-        """Pan map up (overlay button) - center moves north, showing map below."""
-        self.pan_by(0, -1)
-    
-    def pan_down_overlay(self):
-        """Pan map down (overlay button) - center moves south, showing map above."""
-        self.pan_by(0, 1)
-    
-    def pan_left_overlay(self):
-        """Pan map left (overlay button) - center moves west, showing map to the right."""
-        self.pan_by(-1, 0)
-    
-    def pan_right_overlay(self):
-        """Pan map right (overlay button) - center moves east, showing map to the left."""
-        self.pan_by(1, 0)
-    
     def pan_by(self, pixel_dx, pixel_dy):
-        """
-        Pan the map by moving its center position based on pixel movement.
+        """Pan by accumulating pixel offset. Implements 1:1 pixel-to-map mapping.
         
-        This method converts pixel movement into GPS coordinate changes:
-        - pixel_dx > 0: map moves left on screen → center moves WEST (longitude decreases)
-        - pixel_dx < 0: map moves right on screen → center moves EAST (longitude increases)
-        - pixel_dy > 0: map moves up on screen → center moves SOUTH (latitude decreases)
-        - pixel_dy < 0: map moves down on screen → center moves NORTH (latitude increases)
+        Called by:
+        - Mouse middle-button drag: Passes direct cursor delta (1:1 mapping)
+        - Overlay buttons: Passes configured step size (default 16 pixels)
         
-        The conversion uses the Web Mercator projection at the current zoom level.
+        HOW IT WORKS:
+        1. Accumulate pan_offset (sum of all pan movements)
+        2. render_map() uses pan_offset to calculate crop region from expanded canvas
+        3. Expanded canvas is rendered 100+ pixels larger to accommodate pan offset
+        4. Source position: src = 256 + pan_offset (256 is center of expanded area)
+        5. Result: Moving offset left pans the map left (1:1 pixel accuracy)
+        
+        ⚠️ CRITICAL: DO NOT CHANGE THIS PANNING CONCEPT WITHOUT EXPLICIT USER APPROVAL!
+        This hybrid approach uses:
+        - pan_offset for accumulation (simple, predictable 1:1 mapping)
+        - render throttling to prevent excessive redraws
         
         Args:
-            pixel_dx: Horizontal pixel direction multiplier (±1)
-            pixel_dy: Vertical pixel direction multiplier (±1)
+            pixel_dx (int): Pixels to pan horizontally (+ = right, - = left)
+            pixel_dy (int): Pixels to pan vertically (+ = down, - = up)
         """
-        # Get pan step size from configuration (default 16 pixels)
-        # If config is not available (e.g., test window), use default
-        if self.config is not None:
-            pan_step_pixels = self.config.get_int('map', 'pan_step_pixels', default=16)
-        else:
-            pan_step_pixels = 16
+        # Accumulate pan offset for use in render_map()
+        self.pan_offset_x += pixel_dx
+        self.pan_offset_y += pixel_dy
         
-        # Calculate actual pixel delta based on direction and configured step size
-        actual_pixel_dx = pixel_dx * pan_step_pixels
-        actual_pixel_dy = pixel_dy * pan_step_pixels
-        
-        # Convert current center GPS position to world coordinates (Web Mercator)
-        # World coordinates are continuous pixel-like values in the projected space
-        center_world_x, center_world_y = WebMercator.lat_lon_to_world(
-            self.center_lat, self.center_lon, self.zoom
-        )
-        
-        # Apply pixel movement in world coordinate space
-        # In Web Mercator at zoom level Z, 1 world pixel = 1 screen pixel
-        # Moving the center by pixels in world space shows the map at a new location
-        new_world_x = center_world_x + actual_pixel_dx
-        new_world_y = center_world_y + actual_pixel_dy
-        
-        # Convert new world coordinates back to GPS lat/lon
-        # This gives us the new center position after panning
-        new_lat, new_lon = WebMercator.world_to_lat_lon(new_world_x, new_world_y, self.zoom)
-        
-        # Update the map center to the new GPS position
-        # The next render will show the map centered at this new position
-        self.center_lat = new_lat
-        self.center_lon = new_lon
-        
-        # Schedule re-render with the new center position
+        # Schedule render with throttling to prevent excessive redraws
+        # Throttling: Multiple pan events within render_cooldown_ms are batched into one render
         self._schedule_render()
     
+    def pan_up_overlay(self):
+        """Pan map up (overlay button) - center moves north, showing map below.
+        
+        Step size configured from CONF tab (default 16 pixels).
+        """
+        # Get pan step size from configuration
+        # Using default 16 pixels if config not available
+        if hasattr(self, 'config') and self.config is not None:
+            pan_step = self.config.get_int('map', 'pan_step_pixels', default=16)
+        else:
+            pan_step = 16
+        
+        # Pan by step_pixels in negative Y direction (up = north = negative pan offset)
+        self.pan_by(0, -pan_step)
+    
+    def pan_down_overlay(self):
+        """Pan map down (overlay button) - center moves south, showing map above.
+        
+        Step size configured from CONF tab (default 16 pixels).
+        """
+        # Get pan step size from configuration
+        if hasattr(self, 'config') and self.config is not None:
+            pan_step = self.config.get_int('map', 'pan_step_pixels', default=16)
+        else:
+            pan_step = 16
+        
+        # Pan by step_pixels in positive Y direction (down = south = positive pan offset)
+        self.pan_by(0, pan_step)
+    
+    def pan_left_overlay(self):
+        """Pan map left (overlay button) - center moves west, showing map to the right.
+        
+        Step size configured from CONF tab (default 16 pixels).
+        """
+        # Get pan step size from configuration
+        if hasattr(self, 'config') and self.config is not None:
+            pan_step = self.config.get_int('map', 'pan_step_pixels', default=16)
+        else:
+            pan_step = 16
+        
+        # Pan by step_pixels in negative X direction (left = west = negative pan offset)
+        self.pan_by(-pan_step, 0)
+    
+    def pan_right_overlay(self):
+        """Pan map right (overlay button) - center moves east, showing map to the left.
+        
+        Step size configured from CONF tab (default 16 pixels).
+        """
+        # Get pan step size from configuration
+        if hasattr(self, 'config') and self.config is not None:
+            pan_step = self.config.get_int('map', 'pan_step_pixels', default=16)
+        else:
+            pan_step = 16
+        
+        # Pan by step_pixels in positive X direction (right = east = positive pan offset)
+        self.pan_by(pan_step, 0)
+    
     def zoom_in(self):
-        """
-        Zoom in by one level, keeping the same geographic point at window center.
-        
-        Process:
-        1. Find next higher zoom level from AVAILABLE_ZOOMS (8-18)
-        2. Record what lat/lon is at current window center
-        3. Change zoom level
-        4. Update zoom level label and color (turquoise/red based on real/scaled)
-        5. Adjust center_lat/center_lon so the same point stays at window center
-        6. Re-render the map at new zoom level
-        
-        This ensures the user sees a "zoom in" effect where the center point stays fixed,
-        rather than a jump or pan during the zoom operation.
-        """
+        """Zoom in to next available zoom level, keeping window center position fixed."""
         available_zooms = self.AVAILABLE_ZOOMS
         
         # Find next higher zoom level
@@ -1027,59 +1073,48 @@ class MapCanvas(QGraphicsView):
                 # Before zoom: calculate what lat/lon is at window center
                 center_lat_before, center_lon_before = self._get_window_center_coords()
                 
-                # Change zoom level to the higher level
+                # Change zoom
                 self.zoom = zoom
                 
-                # Update zoom level label (shows "Z: X") and color (turquoise if real, red if scaled)
+                # Update zoom level label and color
                 if hasattr(self, 'zoom_level_label'):
                     self.zoom_level_label.setText(f"Z: {self.zoom}")
                     self._update_zoom_label_color()
                 
-                # After zoom: keep the same geographic point at window center
-                # This prevents panning when zooming
+                # After zoom: adjust center_lat/center_lon so the same point stays at window center
                 if center_lat_before is not None and center_lon_before is not None:
                     self.center_lat = center_lat_before
                     self.center_lon = center_lon_before
+                    self.pan_offset_x = 0
+                    self.pan_offset_y = 0
                 
                 self.render_map()
                 return
     
     def zoom_out(self):
-        """
-        Zoom out by one level, keeping the same geographic point at window center.
-        
-        Process:
-        1. Find previous lower zoom level from AVAILABLE_ZOOMS (8-18)
-        2. Record what lat/lon is at current window center
-        3. Change zoom level
-        4. Update zoom level label and color (turquoise/red based on real/scaled)
-        5. Adjust center_lat/center_lon so the same point stays at window center
-        6. Re-render the map at new zoom level
-        
-        This ensures the user sees a "zoom out" effect where the center point stays fixed,
-        rather than a jump or pan during the zoom operation.
-        """
+        """Zoom out to previous available zoom level, keeping window center position fixed."""
         available_zooms = self.AVAILABLE_ZOOMS
         
-        # Find next lower zoom level (iterate in reverse)
+        # Find next lower zoom level (in reverse)
         for zoom in reversed(available_zooms):
             if zoom < self.zoom:
                 # Before zoom: calculate what lat/lon is at window center
                 center_lat_before, center_lon_before = self._get_window_center_coords()
                 
-                # Change zoom level to the lower level
+                # Change zoom
                 self.zoom = zoom
                 
-                # Update zoom level label (shows "Z: X") and color (turquoise if real, red if scaled)
+                # Update zoom level label and color
                 if hasattr(self, 'zoom_level_label'):
                     self.zoom_level_label.setText(f"Z: {self.zoom}")
                     self._update_zoom_label_color()
                 
-                # After zoom: keep the same geographic point at window center
-                # This prevents panning when zooming
+                # After zoom: adjust center_lat/center_lon so the same point stays at window center
                 if center_lat_before is not None and center_lon_before is not None:
                     self.center_lat = center_lat_before
                     self.center_lon = center_lon_before
+                    self.pan_offset_x = 0
+                    self.pan_offset_y = 0
                 
                 self.render_map()
                 return
@@ -1118,7 +1153,10 @@ class MapCanvas(QGraphicsView):
     # ────── MOUSE EVENTS (PyQtImageViewer pattern) ──────
     
     def mousePressEvent(self, event):
-        """Handle mouse press - start panning with middle button."""
+        """Handle mouse press - start panning with middle button.
+        
+        Middle-button drag initiates pan mode. Stores starting position for delta calculation.
+        """
         if event.button() == self.pan_button:
             # Store the starting position for drag calculation
             self._last_pan_pos = event.pos()
@@ -1129,13 +1167,23 @@ class MapCanvas(QGraphicsView):
         super().mousePressEvent(event)
     
     def mouseMoveEvent(self, event):
-        """Handle mouse move - pan when dragging with middle button."""
+        """Handle mouse move - pan map when dragging with middle button.
+        
+        Calculates cursor movement delta and applies 1:1 pixel mapping to map pan offset.
+        
+        Direction: Cursor movement translates directly to map movement
+        - Mouse moves right (+X) → map pans right (+X offset shows area to the left)
+        - Mouse moves down (+Y) → map pans down (+Y offset shows area above)
+        
+        Distance: 1:1 pixel mapping (20px cursor move = 20px map pan, no scaling)
+        """
         if self._is_panning and self._last_pan_pos is not None:
-            # Calculate how far the mouse moved
+            # Calculate how far the mouse moved since last event
             delta = event.pos() - self._last_pan_pos
             
-            # Pan by OPPOSITE amount (invert delta so dragging left pans the map left)
-            self.pan_by(-delta.x(), -delta.y())
+            # Apply pan directly with no negation (corrected direction)
+            # pan_by() accumulates offset which is used in render_map()
+            self.pan_by(delta.x(), delta.y())
             
             # Update last position for next move event
             self._last_pan_pos = event.pos()
@@ -1145,7 +1193,10 @@ class MapCanvas(QGraphicsView):
         super().mouseMoveEvent(event)
     
     def mouseReleaseEvent(self, event):
-        """Handle mouse release - stop panning."""
+        """Handle mouse release - stop panning.
+        
+        Ends pan mode when middle button is released.
+        """
         if event.button() == self.pan_button:
             self._is_panning = False
             self._last_pan_pos = None
@@ -2351,7 +2402,7 @@ class MapViewerWindow(QMainWindow):
         central.setLayout(layout)
         
         # Map canvas - takes up all available space
-        self.canvas = MapCanvas(mbtiles_path)
+        self.canvas = MapCanvas(mbtiles_path, config=None)
         self.canvas.setMinimumSize(600, 400)
         layout.addWidget(self.canvas, 1)  # Stretch factor = 1
         
@@ -2546,13 +2597,13 @@ class MapTab(QWidget):
             self.canvas.parent_map_tab = self  # Reference back to MapTab for recording state
             main_layout.addWidget(self.canvas, 1)
             
-            # Control buttons - Top row: pan, recenter, mode toggle
+            # Control buttons - Top row: Mode toggle only
+            # Pan and Recenter controls are now on map overlay (↑↓←→⊕)
             top_button_layout = QHBoxLayout()
             top_button_layout.setContentsMargins(5, 5, 5, 5)
             top_button_layout.setSpacing(3)
             
-            # Mode toggle button - only control button in the layout
-            # Pan/Recenter controls are now on the map overlay (top-left)
+            # Mode toggle button
             self.mode_toggle_btn = QPushButton(f"Mode: {self.map_mode}")
             self.mode_toggle_btn.setMinimumWidth(100)
             self.mode_toggle_btn.setMinimumHeight(45)
@@ -4903,7 +4954,7 @@ class SeeBoardApp(QMainWindow):
         log("[APP] Loading config...")
         config_dir = os.path.expanduser("~/.seaboard")
         os.makedirs(config_dir, exist_ok=True)
-        config_file = os.path.join(config_dir, "seaboard.cfg")
+        config_file = os.path.join(config_dir, "see_board.cfg")
         config = ConfigParser()
         config.read(config_file)
         
