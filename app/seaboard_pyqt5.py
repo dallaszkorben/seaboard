@@ -802,17 +802,16 @@ class MapCanvas(QGraphicsView):
         The conversion uses the Web Mercator projection at the current zoom level.
         
         Args:
-            pixel_dx: Horizontal pixel movement (positive = map moves left, center goes west)
-            pixel_dy: Vertical pixel movement (positive = map moves up, center goes south)
+            pixel_dx: Horizontal pixel direction multiplier (±1)
+            pixel_dy: Vertical pixel direction multiplier (±1)
         """
-        # Pan step in pixels - configurable, currently fixed at method level
-        # TODO: Move to configuration file later
-        PAN_STEP_PIXELS = 30
+        # Get pan step size from configuration (default 16 pixels)
+        # Loaded from [map] section: pan_step_pixels
+        pan_step_pixels = self.config.get_int('map', 'pan_step_pixels', default=16)
         
-        # Normalize the requested movement to actual pixel delta
-        # (pixel_dx and pixel_dy are typically ±1 representing button click direction)
-        actual_pixel_dx = pixel_dx * PAN_STEP_PIXELS
-        actual_pixel_dy = pixel_dy * PAN_STEP_PIXELS
+        # Calculate actual pixel delta based on direction and configured step size
+        actual_pixel_dx = pixel_dx * pan_step_pixels
+        actual_pixel_dy = pixel_dy * pan_step_pixels
         
         # Convert current center GPS position to world coordinates (Web Mercator)
         # World coordinates are continuous pixel-like values in the projected space
