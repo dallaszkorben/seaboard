@@ -616,7 +616,6 @@ class MapCanvas(QGraphicsView):
         zoom_layout.addWidget(self.zoom_level_label)
         
         # Update label color based on zoom level
-        self._update_zoom_label_color()
         
         # Add stretch to keep zoom controls compact at top
         zoom_layout.addStretch()
@@ -1138,7 +1137,6 @@ class MapCanvas(QGraphicsView):
                 # Update zoom level label and color
                 if hasattr(self, 'zoom_level_label'):
                     self.zoom_level_label.setText(f"Z: {self.zoom}")
-                    self._update_zoom_label_color()
                 
                 # After zoom: adjust center_lat/center_lon so the same point stays at window center
                 if center_lat_before is not None and center_lon_before is not None:
@@ -1166,7 +1164,6 @@ class MapCanvas(QGraphicsView):
                 # Update zoom level label and color
                 if hasattr(self, 'zoom_level_label'):
                     self.zoom_level_label.setText(f"Z: {self.zoom}")
-                    self._update_zoom_label_color()
                 
                 # After zoom: adjust center_lat/center_lon so the same point stays at window center
                 if center_lat_before is not None and center_lon_before is not None:
@@ -1374,7 +1371,6 @@ class MapCanvas(QGraphicsView):
         # Update zoom level label and color
         if hasattr(self, 'zoom_level_label'):
             self.zoom_level_label.setText(f"Z: {self.zoom}")
-            self._update_zoom_label_color()
         
         # Schedule render
         self._schedule_render()
