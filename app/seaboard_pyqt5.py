@@ -1395,114 +1395,17 @@ class MapCanvas(QGraphicsView):
             super().keyPressEvent(event)
     
     def event(self, event):
-        """Handle touch events - pan with 1 finger (if enabled), zoom with 2 fingers."""
-        from PyQt5.QtCore import QEvent
-        import math
+    def event(self, event):
+        """Handle touch events - DISABLED to prevent CPU loop on RP touchscreen.
         
-        if event.type() == QEvent.TouchBegin or event.type() == QEvent.TouchUpdate or event.type() == QEvent.TouchEnd:
-            touch_event = event
-            
-            if not touch_event.touchPoints():
-                return super().event(event)
-            
-            num_fingers = len(touch_event.touchPoints())
-            
-            # ──── PINCH-TO-ZOOM (2+ fingers) ────
-            if num_fingers >= 2:
-                point1 = touch_event.touchPoints()[0].pos()
-                point2 = touch_event.touchPoints()[1].pos()
-                
-                # Calculate distance between two touch points
-                dx = point2.x() - point1.x()
-                dy = point2.y() - point1.y()
-                current_distance = math.sqrt(dx*dx + dy*dy)
-                
-                if event.type() == QEvent.TouchBegin:
-                    self._pinch_start_distance = current_distance
-                    self._is_panning = False  # Disable pan during pinch
-                    event.accept()
-                    return True
-                
-                elif event.type() == QEvent.TouchUpdate:
-                    # On first 2-finger contact, TouchUpdate arrives instead of TouchBegin
-                    # So initialize pinch_start_distance here if not already set
-                    if not hasattr(self, '_pinch_start_distance') or self._pinch_start_distance == 0:
-                        self._pinch_start_distance = current_distance
-                        event.accept()
-                        return True
-                    
-                    distance_change = current_distance - self._pinch_start_distance
-                    
-                    # Pinch threshold: require 15+ pixels change to zoom
-                    if distance_change > 15:
-                        self.zoom_in()
-                        self._pinch_start_distance = current_distance  # Reset for next zoom
-                    elif distance_change < -15:
-                        self.zoom_out()
-                        self._pinch_start_distance = current_distance  # Reset for next zoom
-                    
-                    event.accept()
-                    return True
-                
-                elif event.type() == QEvent.TouchEnd:
-                    self._pinch_start_distance = 0
-                    self._is_panning = False
-                    event.accept()
-                    return True
-            
-            # ──── SINGLE FINGER PAN (only if enabled in config) ────
-            elif num_fingers == 1:
-                # Check if finger panning is enabled in config
-                # Default: False (finger panning disabled, buttons still work)
-                finger_pan_enabled = False
-                if hasattr(self, 'config') and self.config is not None:
-                    finger_pan_enabled = self.config.get_bool('map', 'enable_finger_pan', default=False)
-                
-                # If finger panning is DISABLED, don't handle the touch at all
-                # Let Qt handle it normally (may reach buttons or other handlers)
-                if not finger_pan_enabled:
-                    return super().event(event)
-                
-                # Finger panning is enabled - handle as pan gesture
-                touch_point = touch_event.touchPoints()[0]
-                pos = touch_point.pos().toPoint()
-                
-                if event.type() == QEvent.TouchBegin:
-                    # Start pan with first touch
-                    self._last_pan_pos = pos
-                    self._is_panning = True
-                    self._pinch_start_distance = 0
-                    event.accept()
-                    return True
-                
-                elif event.type() == QEvent.TouchUpdate:
-                    # Pan with finger movement (only if still single finger)
-                    if self._last_pan_pos is not None and self._is_panning and not hasattr(self, '_pinch_start_distance') or self._pinch_start_distance == 0:
-                        delta = pos - self._last_pan_pos
-                        
-                        # Get pan step size to normalize touch movement (same as mouse panning)
-                        if hasattr(self, 'config') and self.config is not None:
-                            pan_step = self.config.get_int('map', 'pan_step_pixels', default=16)
-                        else:
-                            pan_step = 16
-                        
-                        # Convert pixel movement to direction multipliers
-                        # Apply pan_speed_multiplier for touch sensitivity adjustment
-                        dx_multiplier = (-delta.x() / pan_step) * self.pan_speed_multiplier
-                        dy_multiplier = (-delta.y() / pan_step) * self.pan_speed_multiplier
-                        
-                        # Pan using same method as mouse panning (Web Mercator conversion)
-                        self.pan_by(dx_multiplier, dy_multiplier)
-                        self._last_pan_pos = pos
-                    event.accept()
-                    return True
-                
-                elif event.type() == QEvent.TouchEnd:
-                    # Stop pan when finger lifted
-                    self._is_panning = False
-                    self._last_pan_pos = None
-                    event.accept()
-                    return True
+        Touch event handling was causing infinite event loops with continuous
+        CPU usage >90%. All touch events are now passed to parent for normal Qt handling.
+        """
+        from PyQt5.QtCore import QEvent
+        
+        # Disable all touch handling - pass to parent
+        if event.type() in (QEvent.TouchBegin, QEvent.TouchUpdate, QEvent.TouchEnd):
+            return super().event(event)
         
         return super().event(event)
     
