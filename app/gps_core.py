@@ -324,7 +324,7 @@ def _gps_reader_loop():
                 _latest_data = None
         elif data is not None and data.get('status') == 'no_data':
             _error_count += 1
-            if _error_count >= 10:
+            if _error_count >= 2:  # Device unreachable - clear quickly
                 _latest_data = None
         
         # Small sleep to prevent tight loop
