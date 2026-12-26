@@ -2645,7 +2645,15 @@ def main():
                 elif event.type() == QEvent.TouchUpdate:
                     if hasattr(self, 'last_mouse_pos') and self.last_mouse_pos:
                         delta = pos - self.last_mouse_pos
-                        self.pan_by_pixels(delta.x(), delta.y())
+                        # Convert pixel movement to multiplier (same scaling as mouse panning)
+                        # pan_by() multiplies by pan_step_pixels internally, so divide to get correct scale
+                        if hasattr(self, 'config') and self.config is not None:
+                            pan_step_pixels = self.config.get_int('map', 'pan_step_pixels', default=16)
+                        else:
+                            pan_step_pixels = 16
+                        dx_multiplier = delta.x() / pan_step_pixels
+                        dy_multiplier = delta.y() / pan_step_pixels
+                        self.pan_by(dx_multiplier, dy_multiplier)
                         self.last_mouse_pos = pos
                     return True
                 elif event.type() == QEvent.TouchEnd:
