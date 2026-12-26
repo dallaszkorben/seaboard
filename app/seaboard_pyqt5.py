@@ -483,6 +483,11 @@ class MapCanvas(QGraphicsView):
         # Store config for accessing pan_step_pixels and other settings
         self.config = config
         
+        # CRITICAL FIX FOR RP: Disable touch input to prevent CPU loop
+        # RP touchscreen generates continuous touch events causing Qt event loop to run at 100%+ CPU
+        # Disabling touch input prevents these events from even reaching the application
+        self.setAttribute(Qt.WA_AcceptTouchEvents, False)
+        
         # Initialize scene
         self.scene = QGraphicsScene()
         self.setScene(self.scene)
@@ -533,8 +538,6 @@ class MapCanvas(QGraphicsView):
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         
-        # Enable touch events for single-finger pan and multi-finger pinch-zoom
-        self.setAttribute(Qt.WA_AcceptTouchEvents)
         
         # Create overlay zoom buttons
         self._create_zoom_overlay_buttons()
@@ -819,11 +822,6 @@ class MapCanvas(QGraphicsView):
     
     def render_map(self):
         """Render map with pan offset applied. Implements 1:1 pixel-to-map panning.
-        
-        TEMPORARY: Disabled render_map on RP to debug CPU loop.
-        """
-        # Skip rendering entirely - for debugging CPU loop on RP
-        return
         
         PAN OFFSET RENDERING MECHANISM:
         1. Render an EXPANDED canvas (larger than display) centered on GPS/map center
