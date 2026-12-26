@@ -3043,7 +3043,6 @@ class MapTab(QWidget):
                 
                 # AUTO-SWITCH TO FOLLOW MODE for recording
                 self.map_mode = "FOLLOW"
-                self.mode_toggle_btn.setText(f"Mode: {self.map_mode}")
                 self.status_label.setText(f"Mode: {self.map_mode}")
                 self.status_label.setStyleSheet(
                     "background-color: rgba(255, 0, 0, 200); "
@@ -3096,7 +3095,6 @@ class MapTab(QWidget):
             
             # Switch back to FREE mode
             self.map_mode = "FREE"
-            self.mode_toggle_btn.setText(f"Mode: {self.map_mode}")
             self.status_label.setText(f"Mode: {self.map_mode}")
             self.status_label.setStyleSheet(
                 "background-color: rgba(0, 0, 0, 200); "
