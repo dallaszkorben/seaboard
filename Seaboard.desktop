@@ -1,0 +1,10 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=seaBoard
+Comment=Nautical GPS + Camera
+Exec=bash /home/pi/Projects/seaboard/seaboard_pyqt5.sh
+Icon=/home/pi/Projects/seaboard/icons/seeBoard.png
+Terminal=false
+Categories=Utility;
+X-Desktop-File-Install-Version=0.24
