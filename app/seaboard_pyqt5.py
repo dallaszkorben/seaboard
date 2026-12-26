@@ -723,12 +723,6 @@ class MapCanvas(QGraphicsView):
             except Exception as e:
                 print(f"[MAP] Error loading visible paths: {e}")
             
-            # Create a larger canvas to accommodate pan offset
-            # STEP 1.2: Reduced margin from 512 to 100 pixels (significant speedup)
-            margin = 100  # pixels - just enough for smooth pan transitions
-            expanded_width = self.canvas_width + abs(self.pan_offset_x) + margin
-            expanded_height = self.canvas_height + abs(self.pan_offset_y) + margin
-            
             # Get recording points and settings if actively recording
             recording_points = None
             recording_color = 'RED'
@@ -741,10 +735,10 @@ class MapCanvas(QGraphicsView):
                     'route_recording', 'point_diameter', default=8
                 )
             
-            # Render tiles to PIL Image at current zoom level (larger area)
+            # Render tiles to PIL Image at current zoom level
             canvas = self.renderer.render_map_canvas(
                 self.zoom, self.center_lat, self.center_lon,
-                expanded_width, expanded_height,
+                self.canvas_width, self.canvas_height,
                 self.gps_lat, self.gps_lon,
                 visible_paths=visible_paths,
                 recording_points=recording_points,
@@ -752,27 +746,8 @@ class MapCanvas(QGraphicsView):
                 recording_point_diameter=recording_point_diameter
             )
             
-            # Create output canvas at normal size
-            output = Image.new('RGB', (self.canvas_width, self.canvas_height), color='white')
-            
-            # Calculate source position
-            # Start from center of expanded canvas (256 pixels from edge)
-            # Then apply pan offset
-            src_x = 256 + self.pan_offset_x
-            src_y = 256 + self.pan_offset_y
-            
-            # Clamp to valid range
-            src_x = max(0, min(src_x, expanded_width - self.canvas_width))
-            src_y = max(0, min(src_y, expanded_height - self.canvas_height))
-            
-            # Crop the expanded canvas and paste into output
-            crop_box = (src_x, src_y, src_x + self.canvas_width, src_y + self.canvas_height)
-            cropped = canvas.crop(crop_box)
-            output.paste(cropped, (0, 0))
-            
-            # STEP 2.3: Optimized PIL to QPixmap conversion
-            # Skip redundant .convert('RGB') since output is already RGB
-            pil_image = output  # Already in RGB mode
+            # Convert PIL image to QPixmap for display
+            pil_image = canvas  # Already in RGB mode
             data = pil_image.tobytes('raw', 'RGB')
             qimage = QImage(data, self.canvas_width, self.canvas_height,
                            self.canvas_width * 3, QImage.Format_RGB888)
@@ -809,30 +784,58 @@ class MapCanvas(QGraphicsView):
             self.center_lat = self.gps_lat
             self.center_lon = self.gps_lon
             
-            # ZERO out any pan offset
-            self.pan_offset_x = 0
-            self.pan_offset_y = 0
-            
+            # Render immediately to show the recentered map
+            self.render_map()
             # Use normal render_map() flow (not custom rendering)
             self.render_map()
     
     def pan_by(self, pixel_dx, pixel_dy):
         """
-        Pan by accumulating pixel offset. Tiles will be rendered to fill the area.
+        Pan the map by moving its center position based on pixel movement.
         
-        ⚠️ CRITICAL WARNING ⚠️
-        DO NOT CHANGE THIS PANNING CONCEPT WITHOUT EXPLICIT USER APPROVAL!
+        This method converts pixel movement into GPS coordinate changes:
+        - pixel_dx > 0: map moves left on screen → center moves WEST (longitude decreases)
+        - pixel_dx < 0: map moves right on screen → center moves EAST (longitude increases)
+        - pixel_dy > 0: map moves up on screen → center moves SOUTH (latitude decreases)
+        - pixel_dy < 0: map moves down on screen → center moves NORTH (latitude increases)
+        
+        The conversion uses the Web Mercator projection at the current zoom level.
         
         Args:
-            pixel_dx: Pixels to pan horizontally
-            pixel_dy: Pixels to pan vertically
+            pixel_dx: Horizontal pixel movement (positive = map moves left, center goes west)
+            pixel_dy: Vertical pixel movement (positive = map moves up, center goes south)
         """
-        # Accumulate pan offset
-        self.pan_offset_x += pixel_dx
-        self.pan_offset_y += pixel_dy
+        # Pan step in pixels - configurable, currently fixed at method level
+        # TODO: Move to configuration file later
+        PAN_STEP_PIXELS = 30
         
-        # STEP 1.3: Use throttled render instead of immediate
-        # Re-render with the new offset (renderer will load appropriate tiles)
+        # Normalize the requested movement to actual pixel delta
+        # (pixel_dx and pixel_dy are typically ±1 representing button click direction)
+        actual_pixel_dx = pixel_dx * PAN_STEP_PIXELS
+        actual_pixel_dy = pixel_dy * PAN_STEP_PIXELS
+        
+        # Convert current center GPS position to world coordinates (Web Mercator)
+        # World coordinates are continuous pixel-like values in the projected space
+        center_world_x, center_world_y = WebMercator.lat_lon_to_world(
+            self.center_lat, self.center_lon, self.zoom
+        )
+        
+        # Apply pixel movement in world coordinate space
+        # In Web Mercator at zoom level Z, 1 world pixel = 1 screen pixel
+        # Moving the center by pixels in world space shows the map at a new location
+        new_world_x = center_world_x + actual_pixel_dx
+        new_world_y = center_world_y + actual_pixel_dy
+        
+        # Convert new world coordinates back to GPS lat/lon
+        # This gives us the new center position after panning
+        new_lat, new_lon = WebMercator.world_to_lat_lon(new_world_x, new_world_y, self.zoom)
+        
+        # Update the map center to the new GPS position
+        # The next render will show the map centered at this new position
+        self.center_lat = new_lat
+        self.center_lon = new_lon
+        
+        # Schedule re-render with the new center position
         self._schedule_render()
     
     def zoom_in(self):
@@ -857,8 +860,6 @@ class MapCanvas(QGraphicsView):
                 if center_lat_before is not None and center_lon_before is not None:
                     self.center_lat = center_lat_before
                     self.center_lon = center_lon_before
-                    self.pan_offset_x = 0
-                    self.pan_offset_y = 0
                 
                 self.render_map()
                 return
@@ -885,8 +886,6 @@ class MapCanvas(QGraphicsView):
                 if center_lat_before is not None and center_lon_before is not None:
                     self.center_lat = center_lat_before
                     self.center_lon = center_lon_before
-                    self.pan_offset_x = 0
-                    self.pan_offset_y = 0
                 
                 self.render_map()
                 return
@@ -2501,20 +2500,20 @@ class MapTab(QWidget):
         return super().event(event)
     
     def _pan_up(self):
-        """Pan up by 30 pixels."""
-        self.canvas.pan_by(0, 30)
+        """Pan map up (center moves north, showing map below)."""
+        self.canvas.pan_by(0, -1)
     
     def _pan_down(self):
-        """Pan down by 30 pixels."""
-        self.canvas.pan_by(0, -30)
+        """Pan map down (center moves south, showing map above)."""
+        self.canvas.pan_by(0, 1)
     
     def _pan_left(self):
-        """Pan left by 30 pixels."""
-        self.canvas.pan_by(30, 0)
+        """Pan map left (center moves west, showing map to the right)."""
+        self.canvas.pan_by(-1, 0)
     
     def _pan_right(self):
-        """Pan right by 30 pixels."""
-        self.canvas.pan_by(-30, 0)
+        """Pan map right (center moves east, showing map to the left)."""
+        self.canvas.pan_by(1, 0)
     
     def toggle_map_mode(self):
         """Toggle between FREE and FOLLOW modes."""
