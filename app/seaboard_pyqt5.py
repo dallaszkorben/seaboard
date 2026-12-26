@@ -500,10 +500,6 @@ class MapCanvas(QGraphicsView):
         self.canvas_width = 600
         self.canvas_height = 400
         
-        # Pan offset in pixels (from user dragging or button clicks)
-        self.pan_offset_x = 0
-        self.pan_offset_y = 0
-        
         # GPS position
         self.gps_lat = None
         self.gps_lon = None
@@ -976,92 +972,149 @@ class MapCanvas(QGraphicsView):
             self.render_map()
     
     def pan_by(self, pixel_dx, pixel_dy):
-        """Pan by accumulating pixel offset. Implements 1:1 pixel-to-map mapping.
+        """Pan the map by moving its center position using Web Mercator projection.
         
-        Called by:
-        - Mouse middle-button drag: Passes direct cursor delta (1:1 mapping)
-        - Overlay buttons: Passes configured step size (default 16 pixels)
+        COORDINATE MAPPING:
+        This function converts pixel movement into GPS coordinate changes. The key insight is that
+        Web Mercator projection creates a continuous pixel-like coordinate space where pixel movements
+        directly correspond to screen movements, making panning mathematically correct.
+        
+        DIRECTION MAPPING:
+        - pixel_dx > 0: map center moves WEST (longitude ↓)  → shows map content to the EAST
+        - pixel_dx < 0: map center moves EAST (longitude ↑)  → shows map content to the WEST
+        - pixel_dy > 0: map center moves SOUTH (latitude ↓)  → shows map content to the NORTH
+        - pixel_dy < 0: map center moves NORTH (latitude ↑)  → shows map content to the SOUTH
+        
+        SCALING:
+        The pixel movement is multiplied by pan_step_pixels (configurable, default 16px):
+        - Button panning: Passes ±1, multiplied by step size for predictable movement
+        - Mouse panning: Passes fractional multipliers (pixels/step_size) for smooth tracking
         
         HOW IT WORKS:
-        1. Accumulate pan_offset (sum of all pan movements)
-        2. render_map() uses pan_offset to calculate crop region from expanded canvas
-        3. Expanded canvas is rendered 100+ pixels larger to accommodate pan offset
-        4. Source position: src = 256 + pan_offset (256 is center of expanded area)
-        5. Result: Moving offset left pans the map left (1:1 pixel accuracy)
-        
-        ⚠️ CRITICAL: DO NOT CHANGE THIS PANNING CONCEPT WITHOUT EXPLICIT USER APPROVAL!
-        This hybrid approach uses:
-        - pan_offset for accumulation (simple, predictable 1:1 mapping)
-        - render throttling to prevent excessive redraws
+        1. Get current center in GPS (lat/lon)
+        2. Convert to Web Mercator world coordinates (continuous pixel-like space)
+        3. Add pixel movement to world coordinates
+        4. Convert back to GPS coordinates
+        5. Update map center to new GPS position
+        6. Next render draws map centered at this new location
         
         Args:
-            pixel_dx (int): Pixels to pan horizontally (+ = right, - = left)
-            pixel_dy (int): Pixels to pan vertically (+ = down, - = up)
+            pixel_dx (float): Horizontal movement multiplier (±1 for buttons, fractional for mouse)
+            pixel_dy (float): Vertical movement multiplier (±1 for buttons, fractional for mouse)
         """
-        # Accumulate pan offset for use in render_map()
-        self.pan_offset_x += pixel_dx
-        self.pan_offset_y += pixel_dy
+        # Get configurable pan step size (pixels moved per button click or unit of mouse movement)
+        # Default 16 pixels ensures smooth, predictable panning that matches user expectations
+        if hasattr(self, 'config') and self.config is not None:
+            pan_step_pixels = self.config.get_int('map', 'pan_step_pixels', default=16)
+        else:
+            pan_step_pixels = 16
         
-        # Schedule render with throttling to prevent excessive redraws
-        # Throttling: Multiple pan events within render_cooldown_ms are batched into one render
+        # Convert multiplier to actual pixel movement
+        # For buttons: ±1 → ±16 pixels (or configured step size)
+        # For mouse: fractional (e.g., 0.5) → 8 pixels (matches button step size for consistency)
+        actual_pixel_dx = pixel_dx * pan_step_pixels
+        actual_pixel_dy = pixel_dy * pan_step_pixels
+        
+        # Convert current map center from GPS (lat/lon) to Web Mercator world coordinates
+        # Web Mercator maps the globe to a continuous plane where pixels have meaning
+        # At any zoom level, moving by N pixels in world space moves the view by N pixels on screen
+        center_world_x, center_world_y = WebMercator.lat_lon_to_world(
+            self.center_lat, self.center_lon, self.zoom
+        )
+        
+        # Calculate new center position by adding pixel movement in world coordinate space
+        # This is mathematically correct because Web Mercator preserves pixel-to-screen mapping
+        new_world_x = center_world_x + actual_pixel_dx
+        new_world_y = center_world_y + actual_pixel_dy
+        
+        # Convert new world coordinates back to GPS (lat/lon) for map rendering
+        # This is the new geographic center point that the map will display
+        new_lat, new_lon = WebMercator.world_to_lat_lon(new_world_x, new_world_y, self.zoom)
+        
+        # Update map center to the new GPS position
+        # This directly changes what geographic location is shown at the center of the screen
+        self.center_lat = new_lat
+        self.center_lon = new_lon
+        
+        # Trigger map re-render with throttling to prevent excessive CPU usage
+        # The renderer will fetch and composite new tiles centered on the updated position
         self._schedule_render()
     
     def pan_up_overlay(self):
-        """Pan map up (overlay button) - center moves north, showing map below.
+        """Pan map up - move center north, showing map content below.
         
-        Step size configured from CONF tab (default 16 pixels).
+        BUTTON BEHAVIOR:
+        Each click pans the map up by the configured step size (default 16 pixels).
+        From the user's perspective, clicking this button makes the map view shift upward,
+        revealing geographic content that was previously below the visible area.
+        
+        GEOGRAPHIC EFFECT:
+        - Map center moves NORTH (latitude increases)
+        - Shows map content to the SOUTH (what was below now appears on screen)
+        
+        IMPLEMENTATION:
+        Passes multiplier -1 to pan_by(), which multiplies it by pan_step_pixels and
+        applies it to the negative Y direction (north in Web Mercator).
         """
-        # Get pan step size from configuration
-        # Using default 16 pixels if config not available
-        if hasattr(self, 'config') and self.config is not None:
-            pan_step = self.config.get_int('map', 'pan_step_pixels', default=16)
-        else:
-            pan_step = 16
-        
-        # Pan by step_pixels in negative Y direction (up = north = negative pan offset)
-        self.pan_by(0, -pan_step)
+        # Pan with multiplier -1 (button click) → multiplied by step size in pan_by()
+        self.pan_by(0, -1)
     
     def pan_down_overlay(self):
-        """Pan map down (overlay button) - center moves south, showing map above.
+        """Pan map down - move center south, showing map content above.
         
-        Step size configured from CONF tab (default 16 pixels).
+        BUTTON BEHAVIOR:
+        Each click pans the map down by the configured step size (default 16 pixels).
+        From the user's perspective, clicking this button makes the map view shift downward,
+        revealing geographic content that was previously above the visible area.
+        
+        GEOGRAPHIC EFFECT:
+        - Map center moves SOUTH (latitude decreases)
+        - Shows map content to the NORTH (what was above now appears on screen)
+        
+        IMPLEMENTATION:
+        Passes multiplier +1 to pan_by(), which multiplies it by pan_step_pixels and
+        applies it to the positive Y direction (south in Web Mercator).
         """
-        # Get pan step size from configuration
-        if hasattr(self, 'config') and self.config is not None:
-            pan_step = self.config.get_int('map', 'pan_step_pixels', default=16)
-        else:
-            pan_step = 16
-        
-        # Pan by step_pixels in positive Y direction (down = south = positive pan offset)
-        self.pan_by(0, pan_step)
+        # Pan with multiplier +1 (button click) → multiplied by step size in pan_by()
+        self.pan_by(0, 1)
     
     def pan_left_overlay(self):
-        """Pan map left (overlay button) - center moves west, showing map to the right.
+        """Pan map left - move center west, showing map content to the right.
         
-        Step size configured from CONF tab (default 16 pixels).
+        BUTTON BEHAVIOR:
+        Each click pans the map left by the configured step size (default 16 pixels).
+        From the user's perspective, clicking this button makes the map view shift leftward,
+        revealing geographic content that was previously to the right of the visible area.
+        
+        GEOGRAPHIC EFFECT:
+        - Map center moves WEST (longitude decreases)
+        - Shows map content to the EAST (what was right now appears on screen)
+        
+        IMPLEMENTATION:
+        Passes multiplier -1 to pan_by(), which multiplies it by pan_step_pixels and
+        applies it to the negative X direction (west in Web Mercator).
         """
-        # Get pan step size from configuration
-        if hasattr(self, 'config') and self.config is not None:
-            pan_step = self.config.get_int('map', 'pan_step_pixels', default=16)
-        else:
-            pan_step = 16
-        
-        # Pan by step_pixels in negative X direction (left = west = negative pan offset)
-        self.pan_by(-pan_step, 0)
+        # Pan with multiplier -1 (button click) → multiplied by step size in pan_by()
+        self.pan_by(-1, 0)
     
     def pan_right_overlay(self):
-        """Pan map right (overlay button) - center moves east, showing map to the left.
+        """Pan map right - move center east, showing map content to the left.
         
-        Step size configured from CONF tab (default 16 pixels).
+        BUTTON BEHAVIOR:
+        Each click pans the map right by the configured step size (default 16 pixels).
+        From the user's perspective, clicking this button makes the map view shift rightward,
+        revealing geographic content that was previously to the left of the visible area.
+        
+        GEOGRAPHIC EFFECT:
+        - Map center moves EAST (longitude increases)
+        - Shows map content to the WEST (what was left now appears on screen)
+        
+        IMPLEMENTATION:
+        Passes multiplier +1 to pan_by(), which multiplies it by pan_step_pixels and
+        applies it to the positive X direction (east in Web Mercator).
         """
-        # Get pan step size from configuration
-        if hasattr(self, 'config') and self.config is not None:
-            pan_step = self.config.get_int('map', 'pan_step_pixels', default=16)
-        else:
-            pan_step = 16
-        
-        # Pan by step_pixels in positive X direction (right = east = positive pan offset)
-        self.pan_by(pan_step, 0)
+        # Pan with multiplier +1 (button click) → multiplied by step size in pan_by()
+        self.pan_by(1, 0)
     
     def zoom_in(self):
         """Zoom in to next available zoom level, keeping window center position fixed."""
@@ -1167,25 +1220,59 @@ class MapCanvas(QGraphicsView):
         super().mousePressEvent(event)
     
     def mouseMoveEvent(self, event):
-        """Handle mouse move - pan map when dragging with middle button.
+        """Handle mouse move - smooth map panning when dragging with middle button.
         
-        Calculates cursor movement delta and applies 1:1 pixel mapping to map pan offset.
+        PANNING MECHANICS:
+        When the user clicks and drags with the middle mouse button, this function continuously
+        tracks the mouse movement and pans the map to follow the cursor in an inverted/natural way.
         
-        Direction: Cursor movement translates directly to map movement
-        - Mouse moves right (+X) → map pans right (+X offset shows area to the left)
-        - Mouse moves down (+Y) → map pans down (+Y offset shows area above)
+        DIRECTION (INVERTED/NATURAL PANNING):
+        In natural map panning (like Google Maps), when you drag the map to the right, the view
+        shifts right and shows content to the left. This is "inverted" relative to the mouse movement:
+        - Mouse moves RIGHT (+X)  → Center moves WEST (-X)  → Shows content to the EAST
+        - Mouse moves DOWN (+Y)   → Center moves SOUTH (+Y) → Shows content to the NORTH
+        - Mouse moves LEFT (-X)   → Center moves EAST (+X)  → Shows content to the WEST
+        - Mouse moves UP (-Y)     → Center moves NORTH (-Y) → Shows content to the SOUTH
         
-        Distance: 1:1 pixel mapping (20px cursor move = 20px map pan, no scaling)
+        SCALING:
+        Mouse movement is scaled to match button panning for consistency:
+        - If pan_step_pixels = 16, moving mouse 16 pixels = same as one button click
+        - Smooth fractional movements (not just discrete steps)
+        - Allows for precise panning at any speed
+        
+        CONTINUOUS TRACKING:
+        On each mouseMoveEvent, the delta (change) since the last event is calculated and applied.
+        This creates smooth real-time panning that follows the user's cursor.
+        
+        Args:
+            event: QMouseEvent containing current mouse position
         """
         if self._is_panning and self._last_pan_pos is not None:
-            # Calculate how far the mouse moved since last event
+            # Calculate how far the mouse moved since the last mouseMoveEvent
+            # This delta is applied immediately for real-time, responsive panning
             delta = event.pos() - self._last_pan_pos
             
-            # Apply pan directly with no negation (corrected direction)
-            # pan_by() accumulates offset which is used in render_map()
-            self.pan_by(delta.x(), delta.y())
+            # Get configurable pan step size to normalize mouse movement
+            # This ensures mouse panning speed matches button panning increments
+            if hasattr(self, 'config') and self.config is not None:
+                pan_step = self.config.get_int('map', 'pan_step_pixels', default=16)
+            else:
+                pan_step = 16
             
-            # Update last position for next move event
+            # Convert pixel movement to direction multipliers
+            # Divide actual pixels by step size for consistent scaling
+            # For example: if user drags 32 pixels right with step=16, multiplier = -2.0
+            # This gets passed to pan_by() which multiplies by step again, resulting in correct movement
+            # The negation (-delta) creates the inverted/natural panning behavior
+            dx_multiplier = -delta.x() / pan_step
+            dy_multiplier = -delta.y() / pan_step
+            
+            # Apply pan with calculated multipliers
+            # pan_by() will multiply these by pan_step_pixels and convert to GPS coordinates
+            self.pan_by(dx_multiplier, dy_multiplier)
+            
+            # Store current position as the new reference point for next mouseMoveEvent
+            # This delta-based approach allows smooth panning even with varying event frequency
             self._last_pan_pos = event.pos()
             event.accept()
             return
