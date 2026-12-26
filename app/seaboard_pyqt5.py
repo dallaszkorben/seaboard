@@ -1395,7 +1395,7 @@ class MapCanvas(QGraphicsView):
             super().keyPressEvent(event)
     
     def event(self, event):
-        """Handle touch events - pan with 1 finger, zoom with 2 fingers."""
+        """Handle touch events - pan with 1 finger (if enabled), zoom with 2 fingers."""
         from PyQt5.QtCore import QEvent
         import math
         
@@ -1450,8 +1450,20 @@ class MapCanvas(QGraphicsView):
                     event.accept()
                     return True
             
-            # ──── SINGLE FINGER PAN ────
+            # ──── SINGLE FINGER PAN (only if enabled in config) ────
             elif num_fingers == 1:
+                # Check if finger panning is enabled in config
+                # Default: False (finger panning disabled, buttons still work)
+                finger_pan_enabled = False
+                if hasattr(self, 'config') and self.config is not None:
+                    finger_pan_enabled = self.config.get_bool('map', 'enable_finger_pan', default=False)
+                
+                # If finger panning is disabled, don't consume touch events
+                # This allows button clicks to work normally
+                if not finger_pan_enabled:
+                    return super().event(event)
+                
+                # Finger panning is enabled - handle as pan gesture
                 touch_point = touch_event.touchPoints()[0]
                 pos = touch_point.pos().toPoint()
                 
