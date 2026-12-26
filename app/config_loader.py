@@ -10,7 +10,7 @@ from configparser import ConfigParser
 class ConfigLoader:
     """Centralized config access with consistent error handling"""
     
-    CONFIG_PATH = os.path.expanduser("~/.seaboard/see_board.cfg")
+    CONFIG_PATH = os.path.expanduser("~/.seaboard/seaboard.cfg")
     
     def __init__(self, config):
         """

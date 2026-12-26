@@ -3468,10 +3468,15 @@ class ConfTab(QWidget):
         self.path_width_slider.valueChanged.connect(self.save_config)
         path_width_layout.addWidget(self.path_width_slider)
         
-        self.path_width_value = QLabel(str(self.path_width_slider.value() // _get_slider_multiplier(1, 8)))
+        self.path_width_value = QLabel(str(self.path_width_slider.value() // _get_slider_multiplier(1, 8)) + " px")
         self.path_width_value.setStyleSheet("font-size: 12px; color: #007AFF; font-weight: bold; min-width: 45px; text-align: right; border: none;")
         self.path_width_value.setAlignment(Qt.AlignRight)
-        self.path_width_slider.valueChanged.connect(lambda v: self.path_width_value.setText(str(v // _get_slider_multiplier(1, 8))))
+        # Update label when slider changes - show value with "px" suffix
+        def update_path_width_label(v):
+            multiplier = _get_slider_multiplier(1, 8)
+            value = v // multiplier
+            self.path_width_value.setText(f"{value} px")
+        self.path_width_slider.valueChanged.connect(update_path_width_label)
         path_width_layout.addWidget(self.path_width_value)
         record_layout.addLayout(path_width_layout)
         
@@ -3493,10 +3498,15 @@ class ConfTab(QWidget):
         self.position_radius_slider.valueChanged.connect(self.save_config)
         radius_layout.addWidget(self.position_radius_slider)
         
-        self.position_radius_value = QLabel(str(self.position_radius_slider.value() // _get_slider_multiplier(1, 10)))
+        self.position_radius_value = QLabel(str(self.position_radius_slider.value() // _get_slider_multiplier(1, 10)) + " px")
         self.position_radius_value.setStyleSheet("font-size: 12px; color: #007AFF; font-weight: bold; min-width: 45px; text-align: right; border: none;")
         self.position_radius_value.setAlignment(Qt.AlignRight)
-        self.position_radius_slider.valueChanged.connect(lambda v: self.position_radius_value.setText(str(v // _get_slider_multiplier(1, 10))))
+        # Update label when slider changes - show value with "px" suffix
+        def update_position_radius_label(v):
+            multiplier = _get_slider_multiplier(1, 10)
+            value = v // multiplier
+            self.position_radius_value.setText(f"{value} px")
+        self.position_radius_slider.valueChanged.connect(update_position_radius_label)
         radius_layout.addWidget(self.position_radius_value)
         record_layout.addLayout(radius_layout)
         
@@ -3517,12 +3527,47 @@ class ConfTab(QWidget):
         self.position_font_size_slider.valueChanged.connect(self.save_config)
         pos_font_layout.addWidget(self.position_font_size_slider)
         
-        self.position_font_size_value = QLabel(str(self.position_font_size_slider.value() // _get_slider_multiplier(6, 16)))
+        self.position_font_size_value = QLabel(str(self.position_font_size_slider.value() // _get_slider_multiplier(6, 16)) + " pt")
         self.position_font_size_value.setStyleSheet("font-size: 12px; color: #007AFF; font-weight: bold; min-width: 45px; text-align: right; border: none;")
         self.position_font_size_value.setAlignment(Qt.AlignRight)
-        self.position_font_size_slider.valueChanged.connect(lambda v: self.position_font_size_value.setText(str(v // _get_slider_multiplier(6, 16))))
+        # Update label when slider changes - show value with "pt" suffix
+        def update_position_font_size_label(v):
+            multiplier = _get_slider_multiplier(6, 16)
+            value = v // multiplier
+            self.position_font_size_value.setText(f"{value} pt")
+        self.position_font_size_slider.valueChanged.connect(update_position_font_size_label)
         pos_font_layout.addWidget(self.position_font_size_value)
         record_layout.addLayout(pos_font_layout)
+        
+        # Pan step size slider (pixels per button click)
+        pan_step_layout = QHBoxLayout()
+        pan_step_label = QLabel("Pan step:")
+        pan_step_label.setStyleSheet("font-size: 12px; color: #333; min-width: 100px; border: none;")
+        pan_step_layout.addWidget(pan_step_label)
+        
+        self.pan_step_pixels_slider = QSlider(Qt.Horizontal)
+        # Range 10-90 pixels (80 steps) → multiply by _get_slider_multiplier for ~1000 total steps
+        self.pan_step_pixels_slider.setMinimum(10 * _get_slider_multiplier(10, 90))
+        self.pan_step_pixels_slider.setMaximum(90 * _get_slider_multiplier(10, 90))
+        self.pan_step_pixels_slider.setTickPosition(QSlider.NoTicks)
+        self.pan_step_pixels_slider.setStyleSheet(SLIDER_STYLESHEET)
+        pan_step_pixels = self.config.get_int('map', 'pan_step_pixels', default=16)
+        self.pan_step_pixels_slider.setValue(pan_step_pixels * _get_slider_multiplier(10, 90))
+        
+        self.pan_step_pixels_slider.valueChanged.connect(self.save_config)
+        pan_step_layout.addWidget(self.pan_step_pixels_slider)
+        
+        self.pan_step_pixels_value = QLabel(str(self.pan_step_pixels_slider.value() // _get_slider_multiplier(10, 90)) + " px")
+        self.pan_step_pixels_value.setStyleSheet("font-size: 12px; color: #007AFF; font-weight: bold; min-width: 45px; text-align: right; border: none;")
+        self.pan_step_pixels_value.setAlignment(Qt.AlignRight)
+        # Update label when slider changes - show value with "px" suffix
+        def update_pan_step_label(v):
+            multiplier = _get_slider_multiplier(10, 90)
+            value = v // multiplier
+            self.pan_step_pixels_value.setText(f"{value} px")
+        self.pan_step_pixels_slider.valueChanged.connect(update_pan_step_label)
+        pan_step_layout.addWidget(self.pan_step_pixels_value)
+        record_layout.addLayout(pan_step_layout)
         
         record_box.setLayout(record_layout)
         map_section.add_to_layout(record_box)
@@ -4225,6 +4270,7 @@ class ConfTab(QWidget):
         self.config.set_value('map', 'position_radius', str(self.position_radius_slider.value() // _get_slider_multiplier(1, 10)))
         self.config.set_value('map', 'position_font_size', str(self.position_font_size_slider.value() // _get_slider_multiplier(6, 16)))
         self.config.set_value('map', 'path_width', str(self.path_width_slider.value() // _get_slider_multiplier(1, 8)))
+        self.config.set_value('map', 'pan_step_pixels', str(self.pan_step_pixels_slider.value() // _get_slider_multiplier(10, 90)))
         
         # Camera settings (label font size and color)
         self.config.ensure_section('camera_settings')
@@ -4714,7 +4760,7 @@ class SeeBoardApp(QMainWindow):
         log("[APP] Loading config...")
         config_dir = os.path.expanduser("~/.seaboard")
         os.makedirs(config_dir, exist_ok=True)
-        config_file = os.path.join(config_dir, "see_board.cfg")
+        config_file = os.path.join(config_dir, "seaboard.cfg")
         config = ConfigParser()
         config.read(config_file)
         
