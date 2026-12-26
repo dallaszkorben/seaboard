@@ -477,8 +477,11 @@ class MapCanvas(QGraphicsView):
     # Missing levels are interpolated via overzoom scaling
     AVAILABLE_ZOOMS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
     
-    def __init__(self, mbtiles_path):
+    def __init__(self, mbtiles_path, config=None):
         super().__init__()
+        
+        # Store config for accessing pan_step_pixels
+        self.config = config
         
         # Initialize scene
         self.scene = QGraphicsScene()
@@ -806,8 +809,11 @@ class MapCanvas(QGraphicsView):
             pixel_dy: Vertical pixel direction multiplier (±1)
         """
         # Get pan step size from configuration (default 16 pixels)
-        # Loaded from [map] section: pan_step_pixels
-        pan_step_pixels = self.config.get_int('map', 'pan_step_pixels', default=16)
+        # If config is not available (e.g., test window), use default
+        if self.config is not None:
+            pan_step_pixels = self.config.get_int('map', 'pan_step_pixels', default=16)
+        else:
+            pan_step_pixels = 16
         
         # Calculate actual pixel delta based on direction and configured step size
         actual_pixel_dx = pixel_dx * pan_step_pixels
@@ -2347,7 +2353,7 @@ class MapTab(QWidget):
         
         # Map canvas (QGraphicsView with touch support)
         if mbtiles_path:
-            self.canvas = MapCanvas(mbtiles_path)
+            self.canvas = MapCanvas(mbtiles_path, config=self.config)
             self.canvas.parent_map_tab = self  # Reference back to MapTab for recording state
             main_layout.addWidget(self.canvas, 1)
             
