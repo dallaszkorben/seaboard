@@ -536,12 +536,252 @@ class MapCanvas(QGraphicsView):
         # Enable touch events for single-finger pan and multi-finger pinch-zoom
         self.setAttribute(Qt.WA_AcceptTouchEvents)
         
-        # NOTE: Overlay buttons are now created by MapTab parent (not here)
-        # This ensures buttons are in widget hierarchy ABOVE MapCanvas,
-        # so they receive touch/click events BEFORE MapCanvas can intercept them
+        # Create overlay zoom buttons
+        self._create_zoom_overlay_buttons()
         
         # Initial render
         self.render_map()
+    
+    def _create_zoom_overlay_buttons(self):
+        """Create overlay zoom and pan buttons at top-left corner of map.
+        
+        Layout: Side-by-side horizontal arrangement
+        - LEFT: Zoom buttons (vertical stack with + at top, - below, Z label at bottom)
+        - RIGHT: Pan grid (directional arrows with recenter button in center)
+        """
+        # Create main container widget with horizontal layout (zoom | pan)
+        container_widget = QWidget(self)
+        container_layout = QHBoxLayout(container_widget)
+        container_layout.setContentsMargins(10, 10, 5, 10)
+        container_layout.setSpacing(5)
+        
+        # ─── LEFT: ZOOM CONTROL ───
+        zoom_widget = QWidget()
+        zoom_layout = QVBoxLayout(zoom_widget)
+        zoom_layout.setContentsMargins(0, 0, 0, 0)
+        zoom_layout.setSpacing(8)
+        
+        # Zoom in button (+) - moves to next higher zoom level, keeping map center fixed
+        self.btn_zoom_plus = QPushButton("+")
+        self.btn_zoom_plus.setMinimumSize(60, 60)
+        self.btn_zoom_plus.setFont(QFont("Arial", 24, QFont.Bold))
+        self.btn_zoom_plus.setStyleSheet("""
+            QPushButton {
+                background-color: rgba(0, 150, 200, 200);
+                color: white;
+                border: 2px solid white;
+                border-radius: 8px;
+                font-weight: bold;
+            }
+            QPushButton:hover {
+                background-color: rgba(0, 170, 220, 220);
+            }
+            QPushButton:pressed {
+                background-color: rgba(0, 120, 180, 200);
+            }
+        """)
+        self.btn_zoom_plus.clicked.connect(self.zoom_in)
+        zoom_layout.addWidget(self.btn_zoom_plus)
+        
+        # Zoom out button (−) - moves to previous lower zoom level, keeping map center fixed
+        self.btn_zoom_minus = QPushButton("−")
+        self.btn_zoom_minus.setMinimumSize(60, 60)
+        self.btn_zoom_minus.setFont(QFont("Arial", 32, QFont.Bold))
+        self.btn_zoom_minus.setStyleSheet("""
+            QPushButton {
+                background-color: rgba(0, 150, 200, 200);
+                color: white;
+                border: 2px solid white;
+                border-radius: 8px;
+                font-weight: bold;
+            }
+            QPushButton:hover {
+                background-color: rgba(0, 170, 220, 220);
+            }
+            QPushButton:pressed {
+                background-color: rgba(0, 120, 180, 200);
+            }
+        """)
+        self.btn_zoom_minus.clicked.connect(self.zoom_out)
+        zoom_layout.addWidget(self.btn_zoom_minus)
+        
+        # Zoom level display label - shows current zoom level (Z: 8-18)
+        # Color indicates real (turquoise) or scaled (red) zoom level
+        self.zoom_level_label = QLabel(f"Z: {self.zoom}")
+        self.zoom_level_label.setAlignment(Qt.AlignCenter)
+        self.zoom_level_label.setMinimumWidth(60)
+        zoom_layout.addWidget(self.zoom_level_label)
+        
+        # Update label color based on zoom level
+        self._update_zoom_label_color()
+        
+        # Add stretch to keep zoom controls compact at top
+        zoom_layout.addStretch()
+        
+        container_layout.addWidget(zoom_widget)
+        
+        # ─── RIGHT: PAN CONTROL (Directional arrows grid with recenter center) ───
+        # Layout grid:
+        #           ↑ (Pan Up)
+        #      ← (L) ⊕ (R) →
+        #           ↓ (Pan Down)
+        
+        pan_widget = QWidget()
+        pan_layout = QGridLayout(pan_widget)
+        pan_layout.setContentsMargins(0, 0, 0, 0)
+        pan_layout.setSpacing(2)
+        
+        # Pan up button (↑) - moves map up (center moves north)
+        self.btn_pan_up_overlay = QPushButton("↑")
+        self.btn_pan_up_overlay.setMinimumSize(50, 50)
+        self.btn_pan_up_overlay.setFont(QFont("Arial", 20, QFont.Bold))
+        self.btn_pan_up_overlay.setStyleSheet("""
+            QPushButton {
+                background-color: rgba(100, 180, 100, 200);
+                color: white;
+                border: 2px solid white;
+                border-radius: 6px;
+                font-weight: bold;
+            }
+            QPushButton:hover {
+                background-color: rgba(120, 200, 120, 220);
+            }
+            QPushButton:pressed {
+                background-color: rgba(80, 160, 80, 200);
+            }
+        """)
+        self.btn_pan_up_overlay.clicked.connect(self.pan_up_overlay)
+        pan_layout.addWidget(self.btn_pan_up_overlay, 0, 1)  # Row 0, Col 1 (top center)
+        
+        # Pan left button (←) - moves map left (center moves west)
+        self.btn_pan_left_overlay = QPushButton("←")
+        self.btn_pan_left_overlay.setMinimumSize(50, 50)
+        self.btn_pan_left_overlay.setFont(QFont("Arial", 20, QFont.Bold))
+        self.btn_pan_left_overlay.setStyleSheet("""
+            QPushButton {
+                background-color: rgba(100, 180, 100, 200);
+                color: white;
+                border: 2px solid white;
+                border-radius: 6px;
+                font-weight: bold;
+            }
+            QPushButton:hover {
+                background-color: rgba(120, 200, 120, 220);
+            }
+            QPushButton:pressed {
+                background-color: rgba(80, 160, 80, 200);
+            }
+        """)
+        self.btn_pan_left_overlay.clicked.connect(self.pan_left_overlay)
+        pan_layout.addWidget(self.btn_pan_left_overlay, 1, 0)  # Row 1, Col 0 (middle left)
+        
+        # Recenter button (⊕) - centers map on current GPS position
+        self.btn_recenter_overlay = QPushButton("⊕")
+        self.btn_recenter_overlay.setMinimumSize(50, 50)
+        self.btn_recenter_overlay.setFont(QFont("Arial", 20, QFont.Bold))
+        self.btn_recenter_overlay.setStyleSheet("""
+            QPushButton {
+                background-color: rgba(200, 150, 100, 200);
+                color: white;
+                border: 2px solid white;
+                border-radius: 6px;
+                font-weight: bold;
+            }
+            QPushButton:hover {
+                background-color: rgba(220, 170, 120, 220);
+            }
+            QPushButton:pressed {
+                background-color: rgba(180, 130, 80, 200);
+            }
+        """)
+        self.btn_recenter_overlay.clicked.connect(self.recenter_on_gps)
+        pan_layout.addWidget(self.btn_recenter_overlay, 1, 1)  # Row 1, Col 1 (middle center)
+        
+        # Pan right button (→) - moves map right (center moves east)
+        self.btn_pan_right_overlay = QPushButton("→")
+        self.btn_pan_right_overlay.setMinimumSize(50, 50)
+        self.btn_pan_right_overlay.setFont(QFont("Arial", 20, QFont.Bold))
+        self.btn_pan_right_overlay.setStyleSheet("""
+            QPushButton {
+                background-color: rgba(100, 180, 100, 200);
+                color: white;
+                border: 2px solid white;
+                border-radius: 6px;
+                font-weight: bold;
+            }
+            QPushButton:hover {
+                background-color: rgba(120, 200, 120, 220);
+            }
+            QPushButton:pressed {
+                background-color: rgba(80, 160, 80, 200);
+            }
+        """)
+        self.btn_pan_right_overlay.clicked.connect(self.pan_right_overlay)
+        pan_layout.addWidget(self.btn_pan_right_overlay, 1, 2)  # Row 1, Col 2 (middle right)
+        
+        # Pan down button (↓) - moves map down (center moves south)
+        self.btn_pan_down_overlay = QPushButton("↓")
+        self.btn_pan_down_overlay.setMinimumSize(50, 50)
+        self.btn_pan_down_overlay.setFont(QFont("Arial", 20, QFont.Bold))
+        self.btn_pan_down_overlay.setStyleSheet("""
+            QPushButton {
+                background-color: rgba(100, 180, 100, 200);
+                color: white;
+                border: 2px solid white;
+                border-radius: 6px;
+                font-weight: bold;
+            }
+            QPushButton:hover {
+                background-color: rgba(120, 200, 120, 220);
+            }
+            QPushButton:pressed {
+                background-color: rgba(80, 160, 80, 200);
+            }
+        """)
+        self.btn_pan_down_overlay.clicked.connect(self.pan_down_overlay)
+        pan_layout.addWidget(self.btn_pan_down_overlay, 2, 1)  # Row 2, Col 1 (bottom center)
+        
+        container_layout.addWidget(pan_widget)
+        
+        # Position the entire overlay widget at top-left corner (0, 0) of the canvas
+        container_widget.move(0, 0)
+        container_widget.show()
+    
+    def _update_zoom_label_color(self):
+        """Update zoom label background color: turquoise for real levels, red for scaled."""
+        # Get real zoom levels from MBTiles database
+        real_zoom_levels = self.available_zoom_levels_in_db
+        
+        if self.zoom in real_zoom_levels:
+            # Pastel turquoise for real zoom levels
+            style = """
+                QLabel {
+                    background-color: rgba(102, 205, 170, 220);
+                    color: white;
+                    font-weight: bold;
+                    font-size: 14px;
+                    border: 2px solid white;
+                    border-radius: 8px;
+                    padding: 8px 4px;
+                    text-align: center;
+                }
+            """
+        else:
+            # Pastel red for scaled zoom levels
+            style = """
+                QLabel {
+                    background-color: rgba(255, 160, 160, 220);
+                    color: white;
+                    font-weight: bold;
+                    font-size: 14px;
+                    border: 2px solid white;
+                    border-radius: 8px;
+                    padding: 8px 4px;
+                    text-align: center;
+                }
+            """
+        
+        self.zoom_level_label.setStyleSheet(style)
     
     def _schedule_render(self):
         """STEP 1.3: Schedule render with throttling to prevent excessive redraws."""
@@ -2578,19 +2818,7 @@ class MapTab(QWidget):
         if mbtiles_path:
             self.canvas = MapCanvas(mbtiles_path, config=self.config)
             self.canvas.parent_map_tab = self  # Reference back to MapTab for recording state
-            
-            # Use stacked layout to overlay buttons ON TOP of canvas
-            # This ensures buttons receive click/touch events BEFORE canvas intercepts them
-            stacked_layout = QVBoxLayout()
-            stacked_layout.setContentsMargins(0, 0, 0, 0)
-            stacked_layout.setSpacing(0)
-            stacked_layout.addWidget(self.canvas, 1)  # MapCanvas fills the space
-            
-            # Create overlay buttons widget - positioned absolutely on top
-            self._create_overlay_buttons()
-            stacked_layout.addWidget(self.overlay_buttons_widget, 0)  # 0 = don't stretch
-            
-            main_layout.addLayout(stacked_layout, 1)
+            main_layout.addWidget(self.canvas, 1)
             
             # Control buttons - Top row: (empty now - Mode toggle moved to map overlay)
             top_button_layout = QHBoxLayout()
@@ -2690,249 +2918,6 @@ class MapTab(QWidget):
             self.status_label.setParent(self.canvas)
             self.status_label.show()
             self.status_label.move(self.canvas.width() - 150, self.canvas.height() - 45)
-    
-    def _create_overlay_buttons(self):
-        """Create overlay zoom and pan buttons widget - positioned at top-left of map.
-        
-        This widget is created at MapTab level (not MapCanvas level) so it receives
-        touch/click events BEFORE MapCanvas can intercept them. This ensures buttons
-        are responsive on touchscreen.
-        
-        Layout: Side-by-side horizontal arrangement
-        - LEFT: Zoom buttons (vertical stack with + at top, - below, Z label at bottom)
-        - RIGHT: Pan grid (directional arrows with recenter button in center)
-        """
-        # Create transparent container widget to hold all buttons
-        # Transparency allows touches outside buttons to pass through to map below
-        self.overlay_buttons_widget = QWidget()
-        self.overlay_buttons_widget.setAttribute(Qt.WA_TransparentForMouseEvents, False)  # Must receive events
-        
-        # Main layout - positioned absolutely within parent (MapTab)
-        button_layout = QHBoxLayout(self.overlay_buttons_widget)
-        button_layout.setContentsMargins(10, 10, 5, 10)
-        button_layout.setSpacing(5)
-        
-        # ─── LEFT: ZOOM CONTROL ───
-        zoom_widget = QWidget()
-        zoom_layout = QVBoxLayout(zoom_widget)
-        zoom_layout.setContentsMargins(0, 0, 0, 0)
-        zoom_layout.setSpacing(8)
-        
-        # Zoom in button (+) - moves to next higher zoom level, keeping map center fixed
-        self.btn_zoom_plus = QPushButton("+")
-        self.btn_zoom_plus.setMinimumSize(60, 60)
-        self.btn_zoom_plus.setFont(QFont("Arial", 24, QFont.Bold))
-        self.btn_zoom_plus.setStyleSheet("""
-            QPushButton {
-                background-color: rgba(0, 150, 200, 200);
-                color: white;
-                border: 2px solid white;
-                border-radius: 8px;
-                font-weight: bold;
-            }
-            QPushButton:hover {
-                background-color: rgba(0, 170, 220, 220);
-            }
-            QPushButton:pressed {
-                background-color: rgba(0, 120, 180, 200);
-            }
-        """)
-        self.btn_zoom_plus.clicked.connect(self.canvas.zoom_in)
-        zoom_layout.addWidget(self.btn_zoom_plus)
-        
-        # Zoom out button (−) - moves to previous lower zoom level, keeping map center fixed
-        self.btn_zoom_minus = QPushButton("−")
-        self.btn_zoom_minus.setMinimumSize(60, 60)
-        self.btn_zoom_minus.setFont(QFont("Arial", 32, QFont.Bold))
-        self.btn_zoom_minus.setStyleSheet("""
-            QPushButton {
-                background-color: rgba(0, 150, 200, 200);
-                color: white;
-                border: 2px solid white;
-                border-radius: 8px;
-                font-weight: bold;
-            }
-            QPushButton:hover {
-                background-color: rgba(0, 170, 220, 220);
-            }
-            QPushButton:pressed {
-                background-color: rgba(0, 120, 180, 200);
-            }
-        """)
-        self.btn_zoom_minus.clicked.connect(self.canvas.zoom_out)
-        zoom_layout.addWidget(self.btn_zoom_minus)
-        
-        # Zoom level display label - shows current zoom level (Z: 8-18)
-        self.zoom_level_label = QLabel(f"Z: {self.canvas.zoom}")
-        self.zoom_level_label.setAlignment(Qt.AlignCenter)
-        self.zoom_level_label.setMinimumWidth(60)
-        zoom_layout.addWidget(self.zoom_level_label)
-        
-        # Update label color based on zoom level
-        self._update_zoom_label_color()
-        
-        # Add stretch to keep zoom controls compact at top
-        zoom_layout.addStretch()
-        
-        button_layout.addWidget(zoom_widget)
-        
-        # ─── RIGHT: PAN CONTROL (Directional arrows grid with recenter center) ───
-        # Layout grid:
-        #           ↑ (Pan Up)
-        #      ← (L) ⊕ (R) →
-        #           ↓ (Pan Down)
-        
-        pan_widget = QWidget()
-        pan_layout = QGridLayout(pan_widget)
-        pan_layout.setContentsMargins(0, 0, 0, 0)
-        pan_layout.setSpacing(2)
-        
-        # Pan up button (↑) - moves map up (center moves north)
-        self.btn_pan_up_overlay = QPushButton("↑")
-        self.btn_pan_up_overlay.setMinimumSize(50, 50)
-        self.btn_pan_up_overlay.setFont(QFont("Arial", 20, QFont.Bold))
-        self.btn_pan_up_overlay.setStyleSheet("""
-            QPushButton {
-                background-color: rgba(100, 180, 100, 200);
-                color: white;
-                border: 2px solid white;
-                border-radius: 6px;
-                font-weight: bold;
-            }
-            QPushButton:hover {
-                background-color: rgba(120, 200, 120, 220);
-            }
-            QPushButton:pressed {
-                background-color: rgba(80, 160, 80, 200);
-            }
-        """)
-        self.btn_pan_up_overlay.clicked.connect(self.canvas.pan_up_overlay)
-        pan_layout.addWidget(self.btn_pan_up_overlay, 0, 1)  # Row 0, Col 1 (top center)
-        
-        # Pan left button (←) - moves map left (center moves west)
-        self.btn_pan_left_overlay = QPushButton("←")
-        self.btn_pan_left_overlay.setMinimumSize(50, 50)
-        self.btn_pan_left_overlay.setFont(QFont("Arial", 20, QFont.Bold))
-        self.btn_pan_left_overlay.setStyleSheet("""
-            QPushButton {
-                background-color: rgba(100, 180, 100, 200);
-                color: white;
-                border: 2px solid white;
-                border-radius: 6px;
-                font-weight: bold;
-            }
-            QPushButton:hover {
-                background-color: rgba(120, 200, 120, 220);
-            }
-            QPushButton:pressed {
-                background-color: rgba(80, 160, 80, 200);
-            }
-        """)
-        self.btn_pan_left_overlay.clicked.connect(self.canvas.pan_left_overlay)
-        pan_layout.addWidget(self.btn_pan_left_overlay, 1, 0)  # Row 1, Col 0 (middle left)
-        
-        # Recenter button (⊕) - centers map on current GPS position
-        self.btn_recenter_overlay = QPushButton("⊕")
-        self.btn_recenter_overlay.setMinimumSize(50, 50)
-        self.btn_recenter_overlay.setFont(QFont("Arial", 20, QFont.Bold))
-        self.btn_recenter_overlay.setStyleSheet("""
-            QPushButton {
-                background-color: rgba(200, 150, 100, 200);
-                color: white;
-                border: 2px solid white;
-                border-radius: 6px;
-                font-weight: bold;
-            }
-            QPushButton:hover {
-                background-color: rgba(220, 170, 120, 220);
-            }
-            QPushButton:pressed {
-                background-color: rgba(180, 130, 80, 200);
-            }
-        """)
-        self.btn_recenter_overlay.clicked.connect(self.canvas.recenter_on_gps)
-        pan_layout.addWidget(self.btn_recenter_overlay, 1, 1)  # Row 1, Col 1 (middle center)
-        
-        # Pan right button (→) - moves map right (center moves east)
-        self.btn_pan_right_overlay = QPushButton("→")
-        self.btn_pan_right_overlay.setMinimumSize(50, 50)
-        self.btn_pan_right_overlay.setFont(QFont("Arial", 20, QFont.Bold))
-        self.btn_pan_right_overlay.setStyleSheet("""
-            QPushButton {
-                background-color: rgba(100, 180, 100, 200);
-                color: white;
-                border: 2px solid white;
-                border-radius: 6px;
-                font-weight: bold;
-            }
-            QPushButton:hover {
-                background-color: rgba(120, 200, 120, 220);
-            }
-            QPushButton:pressed {
-                background-color: rgba(80, 160, 80, 200);
-            }
-        """)
-        self.btn_pan_right_overlay.clicked.connect(self.canvas.pan_right_overlay)
-        pan_layout.addWidget(self.btn_pan_right_overlay, 1, 2)  # Row 1, Col 2 (middle right)
-        
-        # Pan down button (↓) - moves map down (center moves south)
-        self.btn_pan_down_overlay = QPushButton("↓")
-        self.btn_pan_down_overlay.setMinimumSize(50, 50)
-        self.btn_pan_down_overlay.setFont(QFont("Arial", 20, QFont.Bold))
-        self.btn_pan_down_overlay.setStyleSheet("""
-            QPushButton {
-                background-color: rgba(100, 180, 100, 200);
-                color: white;
-                border: 2px solid white;
-                border-radius: 6px;
-                font-weight: bold;
-            }
-            QPushButton:hover {
-                background-color: rgba(120, 200, 120, 220);
-            }
-            QPushButton:pressed {
-                background-color: rgba(80, 160, 80, 200);
-            }
-        """)
-        self.btn_pan_down_overlay.clicked.connect(self.canvas.pan_down_overlay)
-        pan_layout.addWidget(self.btn_pan_down_overlay, 2, 1)  # Row 2, Col 1 (bottom center)
-        
-        button_layout.addWidget(pan_widget)
-    
-    def _update_zoom_label_color(self):
-        """Update zoom label background color: turquoise for real levels, red for scaled."""
-        # Get real zoom levels from MBTiles database
-        real_zoom_levels = self.canvas.available_zoom_levels_in_db
-        
-        if self.canvas.zoom in real_zoom_levels:
-            # Pastel turquoise for real zoom levels
-            style = """
-                QLabel {
-                    background-color: rgba(102, 205, 170, 220);
-                    color: white;
-                    font-weight: bold;
-                    font-size: 14px;
-                    border: 2px solid white;
-                    border-radius: 8px;
-                    padding: 8px 4px;
-                    text-align: center;
-                }
-            """
-        else:
-            # Pastel red for scaled zoom levels
-            style = """
-                QLabel {
-                    background-color: rgba(205, 102, 102, 220);
-                    color: white;
-                    font-weight: bold;
-                    font-size: 14px;
-                    border: 2px solid white;
-                    border-radius: 8px;
-                    padding: 8px 4px;
-                    text-align: center;
-                }
-            """
-        self.zoom_level_label.setStyleSheet(style)
     
     def resizeEvent(self, event):
         """Reposition mode label when widget is resized."""
