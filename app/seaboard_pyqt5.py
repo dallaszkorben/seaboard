@@ -1414,14 +1414,16 @@ class CoordsTab(QWidget):
         # Latitude label
         self.lat_label = QLabel("--°--'--\"")
         self.lat_label.setFont(QFont("Helvetica", coord_font_size, QFont.Bold))
-        self.lat_label.setStyleSheet(f"color: {coord_color_hex}; background-color: transparent; margin: 0px; padding: 0px;")
+        # Initial color is red to indicate no signal by default
+        self.lat_label.setStyleSheet(f"color: #FF0000; background-color: transparent; margin: 0px; padding: 0px;")
         self.lat_label.setAlignment(Qt.AlignCenter)
         coords_layout.addWidget(self.lat_label)
         
         # Longitude label
         self.lon_label = QLabel("---°--'--\"")
         self.lon_label.setFont(QFont("Helvetica", coord_font_size, QFont.Bold))
-        self.lon_label.setStyleSheet(f"color: {coord_color_hex}; background-color: transparent; margin: 0px; padding: 0px;")
+        # Initial color is red to indicate no signal by default
+        self.lon_label.setStyleSheet(f"color: #FF0000; background-color: transparent; margin: 0px; padding: 0px;")
         self.lon_label.setAlignment(Qt.AlignCenter)
         coords_layout.addWidget(self.lon_label)
         
@@ -1472,7 +1474,7 @@ class CoordsTab(QWidget):
         metadata_layout.addWidget(self.time_label)
         
         # Quality label
-        self.qual_label = QLabel("Quality: No Fix")
+        self.qual_label = QLabel("Quality: No Signal")
         self.qual_label.setFont(QFont("Helvetica", meta_font_size))
         self.qual_label.setStyleSheet(f"color: {meta_color_hex}; background-color: transparent;")
         self.qual_label.setAlignment(Qt.AlignCenter)

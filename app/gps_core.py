@@ -34,7 +34,7 @@ REMOTE_GPS_HOSTS = [
     'esp8266-gps.local',  # Primary: mDNS hostname
     '10.42.0.98',         # Fallback: known IP
 ]
-REMOTE_GPS_TIMEOUT = 10  # seconds (increased for slower networks)
+REMOTE_GPS_TIMEOUT = 2  # seconds (reduced to respond quickly when device disconnected)
 
 # Fallback to local serial if remote unavailable
 SERIAL_PORT = '/dev/serial0'
@@ -57,7 +57,7 @@ def _dd_to_dms(dd):
     """
     if dd is None or dd == 0:
         return "--°--'--\""
-    
+
     d = int(dd)
     m_full = (dd - d) * 60
     m = int(m_full)
@@ -74,9 +74,9 @@ def _dd_to_dms(dd):
 
 def read_gps_remote():
     """Read GPS data from remote ESP8266 WiFi unit.
-    
+
     Tries multiple hosts (mDNS hostname, then IP) with fallback.
-    
+
     Returns:
         dict with 'status' key:
             'fix'     — valid position (includes lat/lon/time/quality/sats)
@@ -89,10 +89,10 @@ def read_gps_remote():
         url = f'http://{host}/gps'
         try:
             response = requests.get(url, timeout=REMOTE_GPS_TIMEOUT)
-            
+
             if response.status_code == 200:
                 data = response.json()
-                
+
                 # Check if we have a fix
                 if data.get('fix') == 1 and data.get('lat') and data.get('lng'):
                     return {
@@ -116,7 +116,7 @@ def read_gps_remote():
                         'sats_used': data.get('satellites', 0),
                         'sats_visible': data.get('sats_visible', data.get('satellites', 0)),
                     }
-            
+
             elif response.status_code == 503:
                 # GPS unit running but no fix yet
                 return {
@@ -128,7 +128,7 @@ def read_gps_remote():
         except Exception:
             # This host failed, try next one
             continue
-    
+
     # All hosts failed
     return None
 
@@ -171,7 +171,7 @@ def open_serial():
     global _ser
     if not SERIAL_AVAILABLE:
         return False
-        
+
     if _ser:
         try:
             _ser.close()
@@ -200,7 +200,7 @@ def open_serial():
 
 def read_gps_serial():
     """Read GPS data from local serial port (fallback).
-    
+
     Returns dict with 'status' key or None.
     """
     global _ser
@@ -275,27 +275,27 @@ def close():
 
 def read_gps():
     """Read GPS data with fallback priority.
-    
+
     Priority:
     1. Try remote ESP8266-GPS unit first (WiFi)
     2. Fall back to local serial port if remote fails
     3. Return no_data if both fail
-    
+
     Returns dict with 'status' key or None.
     """
     # Try remote GPS first (primary)
     data = read_gps_remote()
     if data is not None:
         return data
-    
+
     # Fallback to local serial (secondary)
     if SERIAL_AVAILABLE:
         data = read_gps_serial()
         if data is not None:
             return data
-    
-    # Both failed
-    return {'status': 'no_data'}
+
+    # Both failed — no GPS device connected
+    return {'status': 'no_device'}
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -311,11 +311,11 @@ def _gps_reader_loop():
     """Background thread: continuously reads GPS and stores latest result."""
     global _latest_data
     _error_count = 0
-    
+
     while _gps_running:
         data = read_gps()
-        
-        if data is not None and data.get('status') in ('fix', 'no_fix'):
+
+        if data is not None and data.get('status') in ('fix', 'no_fix', 'no_device'):
             _latest_data = data
             _error_count = 0
         elif data is not None and data.get('status') == 'error':
@@ -324,11 +324,13 @@ def _gps_reader_loop():
                 _latest_data = None
         elif data is not None and data.get('status') == 'no_data':
             _error_count += 1
-            if _error_count >= 2:  # Device unreachable - clear quickly
+            if _error_count >= 2:
                 _latest_data = None
-        
+        else:
+            print(f"[GPS] Unexpected: {data}")
+
         # Small sleep to prevent tight loop
-        if data is None or (data and data.get('status') == 'no_data'):
+        if data is None or (data and data.get('status') in ('no_data', 'no_device')):
             time.sleep(0.5)
         else:
             time.sleep(0.1)
