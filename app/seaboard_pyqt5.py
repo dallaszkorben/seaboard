@@ -1395,7 +1395,6 @@ class MapCanvas(QGraphicsView):
             super().keyPressEvent(event)
     
     def event(self, event):
-    def event(self, event):
         """Handle touch events - DISABLED to prevent CPU loop on RP touchscreen.
         
         Touch event handling was causing infinite event loops with continuous
