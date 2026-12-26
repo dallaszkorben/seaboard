@@ -379,20 +379,24 @@ void updateDisplay() {
 
 // ===== HTTP HANDLER: /gps endpoint =====
 void handleGPS() {
-  if (!gps_has_fix) {
-    server.send(503, "application/json", "{\"error\": \"No GPS fix\"}");
-    return;
-  }
+  // Always send available data, even without a fix
+  // Include fix status so caller knows whether lat/lng are valid
   
   String json = "{";
-  json += "\"lat\":" + String(cached_lat, 6) + ",";
-  json += "\"lng\":" + String(cached_lng, 6) + ",";
-  json += "\"satellites\":" + String(cached_sats) + ",";
-  json += "\"hdop\":" + String(cached_hdop, 2) + ",";
-  json += "\"date\":\"" + cached_date + "\",";
   json += "\"time\":\"" + cached_time + "\",";
+  json += "\"date\":\"" + cached_date + "\",";
+  json += "\"satellites\":" + String(cached_sats) + ",";
+  
+  if (gps_has_fix) {
+    // Include position data only if we have a valid fix
+    json += "\"lat\":" + String(cached_lat, 6) + ",";
+    json += "\"lng\":" + String(cached_lng, 6) + ",";
+    json += "\"hdop\":" + String(cached_hdop, 2) + ",";
+  }
+  
   json += "\"fix\":" + String(gps_has_fix ? 1 : 0);
   json += "}";
   
+  // Always return 200 OK - device is working, just may not have fix yet
   server.send(200, "application/json", json);
 }
