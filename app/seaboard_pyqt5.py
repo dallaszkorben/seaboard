@@ -533,6 +533,9 @@ class MapCanvas(QGraphicsView):
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         
+        # Enable touch events for single-finger pan and multi-finger pinch-zoom
+        self.setAttribute(Qt.WA_AcceptTouchEvents)
+        
         # Create overlay zoom buttons
         self._create_zoom_overlay_buttons()
         
