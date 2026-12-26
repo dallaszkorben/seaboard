@@ -2467,6 +2467,23 @@ class MapRenderer:
 
 
 # ============================================================================
+# CLICKABLE LABEL FOR MAP OVERLAY MODE TOGGLE
+# ============================================================================
+
+class ClickableLabel(QLabel):
+    """A QLabel that emits a clicked() signal when mouse-clicked.
+    
+    Used for the mode toggle status label on the map - displays current mode
+    and allows toggling by clicking.
+    """
+    clicked = pyqtSignal()
+    
+    def mousePressEvent(self, event):
+        """Handle mouse click on the label."""
+        self.clicked.emit()
+
+
+# ============================================================================
 # MAIN WINDOW
 # ============================================================================
 
@@ -2684,18 +2701,13 @@ class MapTab(QWidget):
             self.canvas.parent_map_tab = self  # Reference back to MapTab for recording state
             main_layout.addWidget(self.canvas, 1)
             
-            # Control buttons - Top row: Mode toggle only
-            # Pan and Recenter controls are now on map overlay (↑↓←→⊕)
+            # Control buttons - Top row: (empty now - Mode toggle moved to map overlay)
             top_button_layout = QHBoxLayout()
             top_button_layout.setContentsMargins(5, 5, 5, 5)
             top_button_layout.setSpacing(3)
             
-            # Mode toggle button
-            self.mode_toggle_btn = QPushButton(f"Mode: {self.map_mode}")
-            self.mode_toggle_btn.setMinimumWidth(100)
-            self.mode_toggle_btn.setMinimumHeight(45)
-            self.mode_toggle_btn.clicked.connect(self.toggle_map_mode)
-            top_button_layout.addWidget(self.mode_toggle_btn)
+            # No buttons in top row - all panning controls are on map overlay
+            # Mode toggle moved to bottom-right status label (clickable)
             
             main_layout.addLayout(top_button_layout)
             
@@ -2765,10 +2777,11 @@ class MapTab(QWidget):
         
         self.setLayout(main_layout)
         
-        # Create mode label as overlay on the map
-        # This must be created AFTER the canvas is added to the layout
+        # Create mode label as overlay on the map (clickable for toggling mode)
+        # This combines display + control in one element to save vertical space
         if mbtiles_path:
-            self.status_label = QLabel(f"Mode: {self.map_mode}")
+            self.status_label = ClickableLabel(f"Mode: {self.map_mode}")
+            self.status_label.clicked.connect(self.toggle_map_mode)
             self.status_label.setStyleSheet(
                 "background-color: rgba(0, 0, 0, 200); "
                 "color: white; "
@@ -2782,9 +2795,9 @@ class MapTab(QWidget):
             self.status_label.setMaximumHeight(35)
             self.status_label.setMaximumWidth(140)
             
-            # Position label at bottom-right of canvas by setting parent
+            # Position label at bottom-right of canvas
             self.status_label.setParent(self.canvas)
-            self.status_label.show()  # Make sure it's visible
+            self.status_label.show()
             self.status_label.move(self.canvas.width() - 150, self.canvas.height() - 45)
     
     def resizeEvent(self, event):
@@ -2802,12 +2815,15 @@ class MapTab(QWidget):
         return super().event(event)
     
     def toggle_map_mode(self):
-        """Toggle between FREE and FOLLOW modes."""
+        """Toggle between FREE and FOLLOW modes.
+        
+        Triggered by clicking the mode label overlay on the map.
+        Updates only the status label (button is gone to save space).
+        """
         if self.map_mode == "FREE":
             self.map_mode = "FOLLOW"
         else:
             self.map_mode = "FREE"
-        self.mode_toggle_btn.setText(f"Mode: {self.map_mode}")
         self.status_label.setText(f"Mode: {self.map_mode}")
     
     def on_tab_shown(self):
