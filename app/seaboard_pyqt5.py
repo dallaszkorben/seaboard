@@ -479,7 +479,9 @@ class MapRenderer:
         return canvas
     
     def _draw_gps_marker(self, canvas, gps_lat, gps_lon, zoom, center_x, center_y, canvas_width, canvas_height):
-        """Draw water droplet GPS marker on canvas."""
+        """Paste water droplet GPS marker PNG on canvas."""
+        import os
+        
         # Convert GPS position to pixel coordinates
         gps_world_x, gps_world_y = WebMercator.lat_lon_to_world(gps_lat, gps_lon, zoom)
         
@@ -488,46 +490,38 @@ class MapRenderer:
         
         # Only draw if marker is within canvas bounds
         if -50 < px < canvas_width + 50 and -50 < py < canvas_height + 50:
-            draw = ImageDraw.Draw(canvas)
+            # Load the water droplet PNG marker
+            marker_path = os.path.join(
+                os.path.dirname(os.path.dirname(__file__)),
+                'images',
+                'water-droplet.png'
+            )
             
-            # Water droplet: teardrop shape
-            radius = 12
-            px_int = int(px)
-            py_int = int(py)
-            
-            drop_points = [
-                # Top rounded part
-                (px_int - radius, py_int - radius + 4),
-                (px_int - radius + 2, py_int - radius),
-                (px_int, py_int - radius - 2),
-                (px_int + radius - 2, py_int - radius),
-                (px_int + radius, py_int - radius + 4),
-                # Right side - taper down
-                (px_int + radius - 1, py_int),
-                (px_int + radius - 2, py_int + 6),
-                (px_int + radius - 4, py_int + 12),
-                (px_int + radius - 6, py_int + 18),
-                # Bottom point
-                (px_int, py_int + 28),
-                # Left side - taper down
-                (px_int - radius + 6, py_int + 18),
-                (px_int - radius + 4, py_int + 12),
-                (px_int - radius + 2, py_int + 6),
-                (px_int - radius + 1, py_int),
-            ]
-            
-            # Draw black outline
-            draw.polygon(drop_points, outline='#000000', width=1)
-            # Draw red fill
-            draw.polygon(drop_points, fill='#FF0000')
-            # Draw white inner outline
-            draw.polygon(drop_points, outline='#FFFFFF', width=1)
-            
-            # Label above droplet
-            draw.text((px_int - 15, py_int - 30), "GPS", fill='#FFFFFF')
-            
-            # Label above droplet
-            draw.text((int(px - 15), int(py - 28)), "GPS", fill='#FFFFFF')
+            try:
+                marker_image = Image.open(marker_path)
+                
+                # Scale marker to 1/8 of original size for map display
+                marker_width, marker_height = marker_image.size
+                scaled_width = int(marker_width / 8)
+                scaled_height = int(marker_height / 8)
+                
+                # Use high-quality resampling
+                try:
+                    marker_image = marker_image.resize((scaled_width, scaled_height), Image.Resampling.LANCZOS)
+                except AttributeError:
+                    # Fallback for older PIL versions
+                    marker_image = marker_image.resize((scaled_width, scaled_height), Image.LANCZOS)
+                
+                # Position marker so its center is at px and tip is at py
+                marker_width, marker_height = marker_image.size
+                paste_x = int(px - marker_width / 2)
+                paste_y = int(py - marker_height)  # Tip at py
+                
+                # Paste the marker with transparency (RGBA)
+                canvas.paste(marker_image, (paste_x, paste_y), marker_image)
+                
+            except Exception as e:
+                print(f"Error loading water droplet marker: {e}")
 
 
 # ============================================================================
