@@ -545,13 +545,17 @@ class MapCanvas(QGraphicsView):
     
     def _create_zoom_overlay_buttons(self):
         """Create overlay zoom +/- buttons at top-left corner of map."""
-        # Create a widget to hold the buttons
+        # ─── ZOOM CONTROL OVERLAY (top-left corner) ───
+        # Creates a fixed overlay widget with zoom in/out buttons and current zoom level display.
+        # This overlay stays visible at the top-left corner of the map canvas regardless of panning.
+        
         button_widget = QWidget(self)
         button_layout = QVBoxLayout(button_widget)
         button_layout.setContentsMargins(10, 10, 10, 10)
         button_layout.setSpacing(8)
         
-        # Zoom in button (+)
+        # Zoom in button (+) - moves to next higher zoom level, keeping map center fixed
+        # This button zooms in one step from AVAILABLE_ZOOMS list (8-18)
         self.btn_zoom_plus = QPushButton("+")
         self.btn_zoom_plus.setMinimumSize(60, 60)
         self.btn_zoom_plus.setFont(QFont("Arial", 24, QFont.Bold))
@@ -573,7 +577,8 @@ class MapCanvas(QGraphicsView):
         self.btn_zoom_plus.clicked.connect(self.zoom_in)
         button_layout.addWidget(self.btn_zoom_plus)
         
-        # Zoom out button (-)
+        # Zoom out button (−) - moves to previous lower zoom level, keeping map center fixed
+        # This button zooms out one step from AVAILABLE_ZOOMS list
         self.btn_zoom_minus = QPushButton("−")
         self.btn_zoom_minus.setMinimumSize(60, 60)
         self.btn_zoom_minus.setFont(QFont("Arial", 32, QFont.Bold))
@@ -595,30 +600,172 @@ class MapCanvas(QGraphicsView):
         self.btn_zoom_minus.clicked.connect(self.zoom_out)
         button_layout.addWidget(self.btn_zoom_minus)
         
-        # Zoom level label
+        # Zoom level display label - shows current zoom level (Z: 8-18)
+        # Color indicates whether this zoom level is real (turquoise) or interpolated/scaled (red)
+        # Real levels: 8, 10, 12, 14, 16 (available in MBTiles database)
+        # Scaled levels: 9, 11, 13, 15, 17, 18 (generated via overzoom interpolation)
         self.zoom_level_label = QLabel(f"Z: {self.zoom}")
         self.zoom_level_label.setAlignment(Qt.AlignCenter)
         self.zoom_level_label.setMinimumWidth(60)
         button_layout.addWidget(self.zoom_level_label)
         
-        # Update label color based on zoom level
+        # Update label color based on zoom level (turquoise for real, red for scaled)
         self._update_zoom_label_color()
         
-        # Add stretch at end
+        # Add stretch at end to keep buttons at top
         button_layout.addStretch()
         
-        # Position widget at top-left
+        # Position the entire overlay widget at top-left corner (0, 0) of the canvas
+        # setMaximumWidth(100) constrains it to a narrow vertical strip
         button_widget.move(0, 0)
         button_widget.setMaximumWidth(100)
         button_widget.show()
+        
+        # ─── PAN CONTROL OVERLAY (below zoom buttons, top-left corner) ───
+        # Creates a fixed overlay widget with directional pan arrows and center recenter button.
+        # Allows quick map navigation without using bottom control buttons.
+        # Layout: directional arrows around a center recenter button
+        #
+        #           ↑ (Pan Up)
+        #      ← (L) ⊕ (R) →
+        #           ↓ (Pan Down)
+        
+        pan_widget = QWidget(self)
+        pan_layout = QGridLayout(pan_widget)
+        pan_layout.setContentsMargins(5, 5, 5, 5)
+        pan_layout.setSpacing(2)
+        
+        # Pan up button (↑) - moves map up, center moves north
+        self.btn_pan_up_overlay = QPushButton("↑")
+        self.btn_pan_up_overlay.setMinimumSize(50, 50)
+        self.btn_pan_up_overlay.setFont(QFont("Arial", 20, QFont.Bold))
+        self.btn_pan_up_overlay.setStyleSheet("""
+            QPushButton {
+                background-color: rgba(100, 180, 100, 200);
+                color: white;
+                border: 2px solid white;
+                border-radius: 6px;
+                font-weight: bold;
+            }
+            QPushButton:hover {
+                background-color: rgba(120, 200, 120, 220);
+            }
+            QPushButton:pressed {
+                background-color: rgba(80, 160, 80, 200);
+            }
+        """)
+        self.btn_pan_up_overlay.clicked.connect(self.pan_up_overlay)
+        pan_layout.addWidget(self.btn_pan_up_overlay, 0, 1)  # Row 0, Col 1 (top center)
+        
+        # Pan left button (←) - moves map left, center moves west
+        self.btn_pan_left_overlay = QPushButton("←")
+        self.btn_pan_left_overlay.setMinimumSize(50, 50)
+        self.btn_pan_left_overlay.setFont(QFont("Arial", 20, QFont.Bold))
+        self.btn_pan_left_overlay.setStyleSheet("""
+            QPushButton {
+                background-color: rgba(100, 180, 100, 200);
+                color: white;
+                border: 2px solid white;
+                border-radius: 6px;
+                font-weight: bold;
+            }
+            QPushButton:hover {
+                background-color: rgba(120, 200, 120, 220);
+            }
+            QPushButton:pressed {
+                background-color: rgba(80, 160, 80, 200);
+            }
+        """)
+        self.btn_pan_left_overlay.clicked.connect(self.pan_left_overlay)
+        pan_layout.addWidget(self.btn_pan_left_overlay, 1, 0)  # Row 1, Col 0 (middle left)
+        
+        # Recenter button (⊕) - centers map on current GPS position
+        # Placed in the middle between directional arrows
+        self.btn_recenter_overlay = QPushButton("⊕")
+        self.btn_recenter_overlay.setMinimumSize(50, 50)
+        self.btn_recenter_overlay.setFont(QFont("Arial", 20, QFont.Bold))
+        self.btn_recenter_overlay.setStyleSheet("""
+            QPushButton {
+                background-color: rgba(200, 150, 100, 200);
+                color: white;
+                border: 2px solid white;
+                border-radius: 6px;
+                font-weight: bold;
+            }
+            QPushButton:hover {
+                background-color: rgba(220, 170, 120, 220);
+            }
+            QPushButton:pressed {
+                background-color: rgba(180, 130, 80, 200);
+            }
+        """)
+        self.btn_recenter_overlay.clicked.connect(self.recenter_on_gps)
+        pan_layout.addWidget(self.btn_recenter_overlay, 1, 1)  # Row 1, Col 1 (middle center)
+        
+        # Pan right button (→) - moves map right, center moves east
+        self.btn_pan_right_overlay = QPushButton("→")
+        self.btn_pan_right_overlay.setMinimumSize(50, 50)
+        self.btn_pan_right_overlay.setFont(QFont("Arial", 20, QFont.Bold))
+        self.btn_pan_right_overlay.setStyleSheet("""
+            QPushButton {
+                background-color: rgba(100, 180, 100, 200);
+                color: white;
+                border: 2px solid white;
+                border-radius: 6px;
+                font-weight: bold;
+            }
+            QPushButton:hover {
+                background-color: rgba(120, 200, 120, 220);
+            }
+            QPushButton:pressed {
+                background-color: rgba(80, 160, 80, 200);
+            }
+        """)
+        self.btn_pan_right_overlay.clicked.connect(self.pan_right_overlay)
+        pan_layout.addWidget(self.btn_pan_right_overlay, 1, 2)  # Row 1, Col 2 (middle right)
+        
+        # Pan down button (↓) - moves map down, center moves south
+        self.btn_pan_down_overlay = QPushButton("↓")
+        self.btn_pan_down_overlay.setMinimumSize(50, 50)
+        self.btn_pan_down_overlay.setFont(QFont("Arial", 20, QFont.Bold))
+        self.btn_pan_down_overlay.setStyleSheet("""
+            QPushButton {
+                background-color: rgba(100, 180, 100, 200);
+                color: white;
+                border: 2px solid white;
+                border-radius: 6px;
+                font-weight: bold;
+            }
+            QPushButton:hover {
+                background-color: rgba(120, 200, 120, 220);
+            }
+            QPushButton:pressed {
+                background-color: rgba(80, 160, 80, 200);
+            }
+        """)
+        self.btn_pan_down_overlay.clicked.connect(self.pan_down_overlay)
+        pan_layout.addWidget(self.btn_pan_down_overlay, 2, 1)  # Row 2, Col 1 (bottom center)
+        
+        # Position pan overlay widget below zoom buttons in top-left corner
+        # Move it down by approximately 240 pixels (zoom widget height + spacing)
+        pan_widget.move(0, 240)
+        pan_widget.setMaximumWidth(165)
+        pan_widget.show()
     
     def _update_zoom_label_color(self):
-        """Update zoom label background color: turquoise for real levels, red for scaled."""
-        # Get real zoom levels from MBTiles database
+        """
+        Update zoom level label color to indicate tile source:
+        - Turquoise: Real zoom level (data exists in MBTiles database)
+        - Red: Scaled/interpolated zoom level (generated via overzoom from real level)
+        
+        This visual feedback helps users understand whether they're viewing native or interpolated tiles.
+        Real tiles provide native resolution, scaled tiles are interpolated and may appear blurry.
+        """
+        # Get list of real zoom levels available in MBTiles database
         real_zoom_levels = self.available_zoom_levels_in_db
         
         if self.zoom in real_zoom_levels:
-            # Pastel turquoise for real zoom levels
+            # Pastel turquoise background for real zoom levels (native resolution available)
             style = """
                 QLabel {
                     background-color: rgba(102, 205, 170, 220);
@@ -632,7 +779,7 @@ class MapCanvas(QGraphicsView):
                 }
             """
         else:
-            # Pastel red for scaled zoom levels
+            # Pastel red background for scaled zoom levels (interpolated from adjacent real level)
             style = """
                 QLabel {
                     background-color: rgba(255, 160, 160, 220);
@@ -789,8 +936,22 @@ class MapCanvas(QGraphicsView):
             
             # Render immediately to show the recentered map
             self.render_map()
-            # Use normal render_map() flow (not custom rendering)
-            self.render_map()
+    
+    def pan_up_overlay(self):
+        """Pan map up (overlay button) - center moves north, showing map below."""
+        self.pan_by(0, -1)
+    
+    def pan_down_overlay(self):
+        """Pan map down (overlay button) - center moves south, showing map above."""
+        self.pan_by(0, 1)
+    
+    def pan_left_overlay(self):
+        """Pan map left (overlay button) - center moves west, showing map to the right."""
+        self.pan_by(-1, 0)
+    
+    def pan_right_overlay(self):
+        """Pan map right (overlay button) - center moves east, showing map to the left."""
+        self.pan_by(1, 0)
     
     def pan_by(self, pixel_dx, pixel_dy):
         """
@@ -844,7 +1005,20 @@ class MapCanvas(QGraphicsView):
         self._schedule_render()
     
     def zoom_in(self):
-        """Zoom in to next available zoom level, keeping window center position fixed."""
+        """
+        Zoom in by one level, keeping the same geographic point at window center.
+        
+        Process:
+        1. Find next higher zoom level from AVAILABLE_ZOOMS (8-18)
+        2. Record what lat/lon is at current window center
+        3. Change zoom level
+        4. Update zoom level label and color (turquoise/red based on real/scaled)
+        5. Adjust center_lat/center_lon so the same point stays at window center
+        6. Re-render the map at new zoom level
+        
+        This ensures the user sees a "zoom in" effect where the center point stays fixed,
+        rather than a jump or pan during the zoom operation.
+        """
         available_zooms = self.AVAILABLE_ZOOMS
         
         # Find next higher zoom level
@@ -853,15 +1027,16 @@ class MapCanvas(QGraphicsView):
                 # Before zoom: calculate what lat/lon is at window center
                 center_lat_before, center_lon_before = self._get_window_center_coords()
                 
-                # Change zoom
+                # Change zoom level to the higher level
                 self.zoom = zoom
                 
-                # Update zoom level label and color
+                # Update zoom level label (shows "Z: X") and color (turquoise if real, red if scaled)
                 if hasattr(self, 'zoom_level_label'):
                     self.zoom_level_label.setText(f"Z: {self.zoom}")
                     self._update_zoom_label_color()
                 
-                # After zoom: adjust center_lat/center_lon so the same point stays at window center
+                # After zoom: keep the same geographic point at window center
+                # This prevents panning when zooming
                 if center_lat_before is not None and center_lon_before is not None:
                     self.center_lat = center_lat_before
                     self.center_lon = center_lon_before
@@ -870,24 +1045,38 @@ class MapCanvas(QGraphicsView):
                 return
     
     def zoom_out(self):
-        """Zoom out to previous available zoom level, keeping window center position fixed."""
+        """
+        Zoom out by one level, keeping the same geographic point at window center.
+        
+        Process:
+        1. Find previous lower zoom level from AVAILABLE_ZOOMS (8-18)
+        2. Record what lat/lon is at current window center
+        3. Change zoom level
+        4. Update zoom level label and color (turquoise/red based on real/scaled)
+        5. Adjust center_lat/center_lon so the same point stays at window center
+        6. Re-render the map at new zoom level
+        
+        This ensures the user sees a "zoom out" effect where the center point stays fixed,
+        rather than a jump or pan during the zoom operation.
+        """
         available_zooms = self.AVAILABLE_ZOOMS
         
-        # Find next lower zoom level (in reverse)
+        # Find next lower zoom level (iterate in reverse)
         for zoom in reversed(available_zooms):
             if zoom < self.zoom:
                 # Before zoom: calculate what lat/lon is at window center
                 center_lat_before, center_lon_before = self._get_window_center_coords()
                 
-                # Change zoom
+                # Change zoom level to the lower level
                 self.zoom = zoom
                 
-                # Update zoom level label and color
+                # Update zoom level label (shows "Z: X") and color (turquoise if real, red if scaled)
                 if hasattr(self, 'zoom_level_label'):
                     self.zoom_level_label.setText(f"Z: {self.zoom}")
                     self._update_zoom_label_color()
                 
-                # After zoom: adjust center_lat/center_lon so the same point stays at window center
+                # After zoom: keep the same geographic point at window center
+                # This prevents panning when zooming
                 if center_lat_before is not None and center_lon_before is not None:
                     self.center_lat = center_lat_before
                     self.center_lon = center_lon_before
@@ -2362,38 +2551,8 @@ class MapTab(QWidget):
             top_button_layout.setContentsMargins(5, 5, 5, 5)
             top_button_layout.setSpacing(3)
             
-            # Pan buttons - wider for touch
-            btn_pan_up = QPushButton("Pan ↑")
-            btn_pan_up.setMinimumWidth(70)
-            btn_pan_up.setMinimumHeight(45)
-            btn_pan_up.clicked.connect(self._pan_up)
-            top_button_layout.addWidget(btn_pan_up)
-            
-            btn_pan_down = QPushButton("Pan ↓")
-            btn_pan_down.setMinimumWidth(70)
-            btn_pan_down.setMinimumHeight(45)
-            btn_pan_down.clicked.connect(self._pan_down)
-            top_button_layout.addWidget(btn_pan_down)
-            
-            btn_pan_left = QPushButton("Pan ←")
-            btn_pan_left.setMinimumWidth(70)
-            btn_pan_left.setMinimumHeight(45)
-            btn_pan_left.clicked.connect(self._pan_left)
-            top_button_layout.addWidget(btn_pan_left)
-            
-            btn_pan_right = QPushButton("Pan →")
-            btn_pan_right.setMinimumWidth(70)
-            btn_pan_right.setMinimumHeight(45)
-            btn_pan_right.clicked.connect(self._pan_right)
-            top_button_layout.addWidget(btn_pan_right)
-            
-            btn_recenter = QPushButton("Recenter")
-            btn_recenter.setMinimumWidth(80)
-            btn_recenter.setMinimumHeight(45)
-            btn_recenter.clicked.connect(self.canvas.recenter_on_gps)
-            top_button_layout.addWidget(btn_recenter)
-            
-            # Mode toggle button
+            # Mode toggle button - only control button in the layout
+            # Pan/Recenter controls are now on the map overlay (top-left)
             self.mode_toggle_btn = QPushButton(f"Mode: {self.map_mode}")
             self.mode_toggle_btn.setMinimumWidth(100)
             self.mode_toggle_btn.setMinimumHeight(45)
@@ -2503,22 +2662,6 @@ class MapTab(QWidget):
             if hasattr(self, 'canvas') and self.canvas:
                 return self.canvas.event(event)
         return super().event(event)
-    
-    def _pan_up(self):
-        """Pan map up (center moves north, showing map below)."""
-        self.canvas.pan_by(0, -1)
-    
-    def _pan_down(self):
-        """Pan map down (center moves south, showing map above)."""
-        self.canvas.pan_by(0, 1)
-    
-    def _pan_left(self):
-        """Pan map left (center moves west, showing map to the right)."""
-        self.canvas.pan_by(-1, 0)
-    
-    def _pan_right(self):
-        """Pan map right (center moves east, showing map to the left)."""
-        self.canvas.pan_by(1, 0)
     
     def toggle_map_mode(self):
         """Toggle between FREE and FOLLOW modes."""
