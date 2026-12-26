@@ -2599,7 +2599,38 @@ def main():
 
 
     def event(self, event):
-        """Handle touch events for pan and pinch-zoom."""
+        """Handle touch events for single-finger pan and multi-finger pinch-zoom on touchscreen.
+        
+        TOUCHSCREEN INPUT MODES:
+        
+        1. SINGLE FINGER PAN (1 finger)
+           - User moves 1 finger across screen → map pans smoothly
+           - Finger movement direction determines pan direction
+           - Finger stops → panning stops immediately (no inertia)
+           - Uses same coordinate conversion as mouse panning for consistent behavior
+        
+        2. MULTI-FINGER PINCH-ZOOM (2+ fingers)
+           - User moves 2 fingers apart → zoom in one level
+           - User moves 2 fingers together → zoom out one level
+           - Threshold: ±15 pixels distance change before zoom triggers
+           - Prevents accidental zoom from normal finger movement
+        
+        HOW TOUCH COORDINATES WORK:
+        - touchPoints(): Returns list of active touch points (fingers on screen)
+        - pos(): Gets screen pixel position of finger (same coordinate system as mouse)
+        - Each finger is tracked separately; we only care about total count
+        
+        SCALING AND CONSISTENCY:
+        - Touch panning converts raw pixel movement to multipliers (same as mouse panning)
+        - Divides by pan_step_pixels to get multiplier, then pan_by() re-multiplies
+        - This ensures 1 unit of finger movement = 1 unit of mouse movement = 1 button press
+        - Result: Touchscreen panning feels natural and predictable
+        
+        STATE TRACKING:
+        - last_mouse_pos: Stores previous finger position for delta calculation
+        - _pinch_start_distance: Stores initial finger distance for zoom threshold detection
+        - Both cleared when touch ends to reset for next gesture
+        """
         from PyQt5.QtCore import QEvent
         import math
         
@@ -2610,8 +2641,20 @@ def main():
             
             num_fingers = len(touch_points)
             
-            # Pinch zoom (2+ fingers)
+            # ─── MULTI-FINGER PINCH-ZOOM (2+ fingers) ───
             if num_fingers >= 2:
+                """Detect when 2 or more fingers are on screen and calculate distance between them.
+                
+                - Get positions of first 2 fingers
+                - Calculate Euclidean distance between them
+                - On TouchBegin: Store initial distance as reference
+                - On TouchUpdate: Compare current distance to reference
+                  - Growing distance (fingers spreading): zoom in if change > 15px
+                  - Shrinking distance (fingers pinching): zoom out if change < -15px
+                  - 15px threshold prevents accidental zooms from normal hand movements
+                - After zoom, reset reference to prevent repeated triggers on same gesture
+                - On TouchEnd: Clear reference to prepare for next gesture
+                """
                 p1 = touch_points[0].pos()
                 p2 = touch_points[1].pos()
                 dx = p2.x() - p1.x()
@@ -2619,47 +2662,103 @@ def main():
                 current_distance = math.sqrt(dx*dx + dy*dy)
                 
                 if event.type() == QEvent.TouchBegin:
+                    # Store the initial distance between fingers as reference point
                     self._pinch_start_distance = current_distance
                     return True
                 elif event.type() == QEvent.TouchUpdate:
+                    # Initialize reference if somehow missing (safety check)
                     if not hasattr(self, '_pinch_start_distance'):
                         self._pinch_start_distance = current_distance
                     else:
+                        # Calculate how much fingers have moved apart/together
                         distance_change = current_distance - self._pinch_start_distance
+                        
+                        # Fingers spreading apart → zoom in
+                        # 15px threshold prevents accidental zoom from hand position changes
                         if distance_change > 15:
                             self.zoom_in()
-                            self._pinch_start_distance = current_distance
+                            self._pinch_start_distance = current_distance  # Reset for next zoom
+                        # Fingers pinching together → zoom out
                         elif distance_change < -15:
                             self.zoom_out()
-                            self._pinch_start_distance = current_distance
+                            self._pinch_start_distance = current_distance  # Reset for next zoom
                     return True
                 elif event.type() == QEvent.TouchEnd:
+                    # Clear reference to prepare for next pinch gesture
                     self._pinch_start_distance = 0
                     return True
             
-            # Single finger pan
+            # ─── SINGLE FINGER PAN (1 finger) ───
             elif num_fingers == 1:
+                """Handle one-finger touch dragging for map panning.
+                
+                HOW IT WORKS:
+                1. User puts finger on screen (TouchBegin)
+                   → Store finger position as starting point (last_mouse_pos)
+                
+                2. User moves finger across screen (TouchUpdate, fires many times)
+                   → Calculate how far finger moved (delta)
+                   → Convert pixel delta to multiplier (divide by pan_step_pixels)
+                   → Call pan_by() with multiplier (same function used by buttons and mouse)
+                   → Update stored position for next delta calculation
+                
+                3. User lifts finger off screen (TouchEnd)
+                   → Clear stored position to prepare for next gesture
+                
+                COORDINATE MAPPING:
+                - Touch coordinates are in screen pixels (0,0 at top-left)
+                - Same coordinate system as mouse events, so identical pan logic works
+                - Delta calculation works identically for touch and mouse
+                
+                SCALING CONSISTENCY:
+                - pan_step_pixels (default 16px) is the standard movement unit
+                - Multiplier = actual_pixels / pan_step_pixels
+                - pan_by(multiplier) then multiplies by pan_step_pixels again
+                - Net effect: Smooth scaling where any input produces predictable map movement
+                
+                NATURAL FEEL:
+                - User moves finger 16 pixels → map moves by 1 pan_step_pixels
+                - Matches button panning (each button press = 1 step)
+                - Faster movements move map faster, slower movements move slower
+                - Feels responsive and natural on touchscreen
+                """
                 touch_point = touch_points[0]
                 pos = touch_point.pos().toPoint()
                 
                 if event.type() == QEvent.TouchBegin:
+                    # Record starting position of finger touch for delta calculation
                     self.last_mouse_pos = pos
                     return True
                 elif event.type() == QEvent.TouchUpdate:
+                    # Only pan if we have a previous position stored
                     if hasattr(self, 'last_mouse_pos') and self.last_mouse_pos:
+                        # Calculate how far the finger moved since last event
                         delta = pos - self.last_mouse_pos
-                        # Convert pixel movement to multiplier (same scaling as mouse panning)
-                        # pan_by() multiplies by pan_step_pixels internally, so divide to get correct scale
+                        
+                        # Get pan step size from config (how many pixels = one unit of movement)
+                        # Default 16px makes panning predictable and configurable
                         if hasattr(self, 'config') and self.config is not None:
                             pan_step_pixels = self.config.get_int('map', 'pan_step_pixels', default=16)
                         else:
                             pan_step_pixels = 16
+                        
+                        # Convert raw pixel movement to multiplier
+                        # pan_by() expects multipliers (±1 for buttons, fractional for smooth input)
+                        # This scaling ensures touch panning matches mouse panning speed
                         dx_multiplier = delta.x() / pan_step_pixels
                         dy_multiplier = delta.y() / pan_step_pixels
+                        
+                        # Pan the map using the same Web Mercator function as mouse/buttons
+                        # pan_by() will multiply these by pan_step_pixels and convert to GPS coordinates
                         self.pan_by(dx_multiplier, dy_multiplier)
+                        
+                        # Update position for next delta calculation
+                        # This allows smooth continuous panning as finger moves
                         self.last_mouse_pos = pos
                     return True
                 elif event.type() == QEvent.TouchEnd:
+                    # Clear stored position when finger leaves screen
+                    # This ensures next touch starts fresh without accumulated deltas
                     self.last_mouse_pos = None
                     return True
         
