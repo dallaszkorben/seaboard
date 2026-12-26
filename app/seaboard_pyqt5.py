@@ -1464,11 +1464,20 @@ class MapCanvas(QGraphicsView):
                     # Pan with finger movement (only if still single finger)
                     if self._last_pan_pos is not None and self._is_panning and not hasattr(self, '_pinch_start_distance') or self._pinch_start_distance == 0:
                         delta = pos - self._last_pan_pos
-                        # Apply pan speed multiplier to make map follow finger faster/slower
-                        pan_dx = int(-delta.x() * self.pan_speed_multiplier)
-                        pan_dy = int(-delta.y() * self.pan_speed_multiplier)
-                        # Pan by OPPOSITE amount (invert delta so dragging left pans the map left)
-                        self.pan_by(pan_dx, pan_dy)
+                        
+                        # Get pan step size to normalize touch movement (same as mouse panning)
+                        if hasattr(self, 'config') and self.config is not None:
+                            pan_step = self.config.get_int('map', 'pan_step_pixels', default=16)
+                        else:
+                            pan_step = 16
+                        
+                        # Convert pixel movement to direction multipliers
+                        # Apply pan_speed_multiplier for touch sensitivity adjustment
+                        dx_multiplier = (-delta.x() / pan_step) * self.pan_speed_multiplier
+                        dy_multiplier = (-delta.y() / pan_step) * self.pan_speed_multiplier
+                        
+                        # Pan using same method as mouse panning (Web Mercator conversion)
+                        self.pan_by(dx_multiplier, dy_multiplier)
                         self._last_pan_pos = pos
                     event.accept()
                     return True
