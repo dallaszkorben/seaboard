@@ -1152,12 +1152,12 @@ class MapCanvas(QGraphicsView):
         return super().event(event)
     
     def resizeEvent(self, event):
-        """Maintain zoom on resize."""
+        """Update canvas size and re-render on resize."""
         super().resizeEvent(event)
         self.canvas_width = self.width()
         self.canvas_height = self.height()
-        # Don't re-render on every resize - keep display smooth
-        # QGraphicsView handles scaling automatically
+        # Re-render at new size to fill available space immediately
+        self.render_map()
 
 
 # ============================================================================
