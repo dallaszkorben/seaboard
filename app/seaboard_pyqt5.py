@@ -864,6 +864,7 @@ class MapCanvas(QGraphicsView):
                     """, (min_lat, max_lat, min_lon, max_lon))
                     
                     rows = cursor.fetchall()
+                    print(f"[MAP] Loaded {len(rows)} path points from database")
                     
                     # Organize into paths
                     paths_dict = {}
@@ -876,6 +877,9 @@ class MapCanvas(QGraphicsView):
                         paths_dict[path_id]['points'].append((lat, lon))
                     
                     visible_paths = list(paths_dict.values())
+                    print(f"[MAP] Organized into {len(visible_paths)} visible paths")
+                else:
+                    print(f"[MAP] Cannot load paths: global_route_recorder={global_route_recorder}, db={global_route_recorder.db if global_route_recorder else 'N/A'}")
             except Exception as e:
                 print(f"[MAP] Error loading visible paths: {e}")
             
@@ -4991,6 +4995,7 @@ class PathsTab(QWidget):
         """Toggle visibility of a path and refresh map display"""
         try:
             is_visible = state == 2  # Qt.Checked = 2
+            print(f"[PATHS] toggle_path_visibility: path_id={path_id}, state={state}, is_visible={is_visible}")
             if global_route_recorder and global_route_recorder.db:
                 cursor = global_route_recorder.db.connection.cursor()
                 cursor.execute("UPDATE paths SET is_visible = ? WHERE path_id = ?", (is_visible, path_id))
@@ -5001,7 +5006,12 @@ class PathsTab(QWidget):
                 # Find the MapTab and request a render
                 if hasattr(self, 'main_window') and self.main_window:
                     if hasattr(self.main_window, 'map_tab') and hasattr(self.main_window.map_tab, 'canvas'):
+                        print(f"[PATHS] Calling canvas.render_map()")
                         self.main_window.map_tab.canvas.render_map()
+                    else:
+                        print(f"[PATHS] Cannot find map_tab or canvas")
+                else:
+                    print(f"[PATHS] Cannot find main_window")
         except Exception as e:
             print(f"[PATHS] Error toggling path visibility {path_id}: {e}")
     
