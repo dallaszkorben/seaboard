@@ -5124,6 +5124,105 @@ class PathsTab(QWidget):
 # EXIT TAB
 # ============================================================================
 
+class InfoTab(QWidget):
+    """Info tab - displays application information with hamburger menu icon.
+    
+    This tab shows the application name, version, and usage information.
+    It appears as the first tab with a hamburger menu icon (☰) taking minimal width.
+    """
+    
+    def __init__(self, scale_factor=1.0):
+        super().__init__()
+        self.scale_factor = scale_factor
+        
+        # Import version information
+        from version import __version__, __app_name__, __description__
+        
+        # Create layout
+        layout = QVBoxLayout()
+        layout.setContentsMargins(int(20 * scale_factor), int(20 * scale_factor), 
+                                  int(20 * scale_factor), int(20 * scale_factor))
+        layout.setSpacing(int(20 * scale_factor))
+        
+        # Add stretch at top
+        layout.addStretch()
+        
+        # Create centered container for info
+        info_container = QWidget()
+        info_layout = QVBoxLayout()
+        info_layout.setContentsMargins(0, 0, 0, 0)
+        info_layout.setSpacing(int(15 * scale_factor))
+        info_layout.setAlignment(Qt.AlignCenter)
+        
+        # App name
+        app_name_label = QLabel(__app_name__)
+        app_name_font = QFont("Arial", int(36 * scale_factor), QFont.Bold)
+        app_name_label.setFont(app_name_font)
+        app_name_label.setAlignment(Qt.AlignCenter)
+        info_layout.addWidget(app_name_label)
+        
+        # Version
+        version_label = QLabel(f"Version {__version__}")
+        version_font = QFont("Arial", int(24 * scale_factor), QFont.Bold)
+        version_label.setFont(version_font)
+        version_label.setAlignment(Qt.AlignCenter)
+        version_label.setStyleSheet("color: #0066CC;")
+        info_layout.addWidget(version_label)
+        
+        # Separator
+        separator = QLabel("─" * 40)
+        separator.setAlignment(Qt.AlignCenter)
+        separator.setStyleSheet("color: #CCCCCC;")
+        info_layout.addWidget(separator)
+        
+        # Description
+        description_label = QLabel(__description__)
+        description_font = QFont("Arial", int(14 * scale_factor))
+        description_label.setFont(description_font)
+        description_label.setAlignment(Qt.AlignCenter)
+        description_label.setWordWrap(True)
+        info_layout.addWidget(description_label)
+        
+        # Usage information
+        usage_text = """
+        USAGE:
+
+        MAP Tab: Display and navigate the marine map
+        • Use +/- buttons to zoom in/out
+        • Pan by dragging with middle mouse button or single finger
+        • Press R to recenter on GPS position
+
+        GPS Tab: View current GPS coordinates and position tracking
+
+        PATHS Tab: Manage and view recorded navigation paths
+
+        CAM Tab: Display camera feed from connected camera device
+
+        CONF Tab: Access application settings and configuration
+
+        EXIT Tab: Close the application
+
+        GPS Updates every 500ms with render throttling
+        for smooth performance on Raspberry Pi.
+        """
+        
+        usage_label = QLabel(usage_text.strip())
+        usage_font = QFont("Courier", int(11 * scale_factor))
+        usage_label.setFont(usage_font)
+        usage_label.setAlignment(Qt.AlignLeft | Qt.AlignTop)
+        usage_label.setWordWrap(True)
+        usage_label.setStyleSheet("background-color: #F5F5F5; padding: 10px; border-radius: 5px;")
+        info_layout.addWidget(usage_label)
+        
+        info_container.setLayout(info_layout)
+        layout.addWidget(info_container)
+        
+        # Add stretch at bottom
+        layout.addStretch()
+        
+        self.setLayout(layout)
+
+
 class ExitTab(QWidget):
     """Exit tab - displays exit button to close the application"""
     
@@ -5189,6 +5288,7 @@ class SeeBoardApp(QMainWindow):
     
     # Tab names - easily configurable in one place
     TAB_NAMES = {
+        'info': '☰',          # Hamburger menu icon - minimal width
         'coords': 'GPS',
         'map': 'MAP',
         'paths': 'PATHS',
@@ -5252,6 +5352,8 @@ class SeeBoardApp(QMainWindow):
         # Create tabs (pass ConfigLoader and scale factor to all tabs)
         self.tabs = QTabWidget()
         try:
+            log(f"[APP] Creating InfoTab...")
+            self.info_tab = InfoTab(self.scale_factor)
             log(f"[APP] Creating CoordsTab...")
             self.coords_tab = CoordsTab(self.config, self.scale_factor)
             log(f"[APP] Creating MapTab...")
@@ -5272,12 +5374,20 @@ class SeeBoardApp(QMainWindow):
             log(traceback.format_exc())
             raise
         
+        # Add tabs in order: Info first (hamburger menu), then all other tabs
+        self.tabs.addTab(self.info_tab, self.TAB_NAMES['info'])
         self.tabs.addTab(self.coords_tab, self.TAB_NAMES['coords'])
         self.tabs.addTab(self.map_tab, self.TAB_NAMES['map'])
         self.tabs.addTab(self.paths_tab, self.TAB_NAMES['paths'])
         self.tabs.addTab(self.cam_tab, self.TAB_NAMES['cam'])
         self.tabs.addTab(self.conf_tab, self.TAB_NAMES['conf'])
         self.tabs.addTab(self.exit_tab, self.TAB_NAMES['exit'])
+        
+        # Configure hamburger menu (info) tab to have minimal width
+        # First tab (index 0) shows just the hamburger icon, so it needs much less space
+        # Set fixed width to only fit the hamburger icon (☰)
+        info_tab_width = int(60 * self.scale_factor)  # Just enough for the icon
+        self.tabs.tabBar().setTabButton(0, QTabBar.RightSide, None)  # Remove any buttons
         
         # IMPORTANT: Connect GPS updates from CoordsTab to MapTab
         # CoordsTab creates the GPS worker, so we need to forward updates to MapTab
@@ -5312,8 +5422,24 @@ class SeeBoardApp(QMainWindow):
         """
         self.tabs.setStyleSheet(tab_stylesheet)
         
-        # Enable expanding to fill space
-        self.tabs.tabBar().setExpanding(True)
+        # Configure tab bar sizing: first tab (hamburger menu) has fixed narrow width,
+        # other tabs expand to fill remaining space
+        self.tabs.tabBar().setExpanding(False)  # Disable uniform expanding
+        
+        # Set fixed width for hamburger menu tab (first tab, index 0)
+        info_tab_width = int(60 * self.scale_factor)
+        self.tabs.tabBar().setTabsClosable(False)
+        
+        # Manually set the first tab's minimum width to constrain it
+        # We'll use a stylesheet selector for the first tab
+        hamburger_style = self.tabs.styleSheet() + f"""
+            QTabBar::tab:first {{
+                width: {info_tab_width}px;
+                min-width: {info_tab_width}px;
+                max-width: {info_tab_width}px;
+            }}
+        """
+        self.tabs.setStyleSheet(hamburger_style)
         
         # Force tab bar to take full width
         self.tabs.tabBar().setMinimumWidth(self.screen_width)
