@@ -1,4 +1,4 @@
-# seeBoard Path Recording Rules
+# seaBoard Path Recording Rules
 
 ## 1. BUTTON LAYOUT & STATES
 

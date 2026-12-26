@@ -1,6 +1,6 @@
 # ESP8266 GPS Unit Firmware
 
-Networked GPS unit for seeBoard using ESP8266 D1 Mini, NEO-7M GPS module, and 0.96" OLED display.
+Networked GPS unit for seaBoard using ESP8266 D1 Mini, NEO-7M GPS module, and 0.96" OLED display.
 
 ## Quick Start
 
@@ -9,7 +9,7 @@ Networked GPS unit for seeBoard using ESP8266 D1 Mini, NEO-7M GPS module, and 0.
 The easiest way — use the flash script from anywhere:
 
 ```bash
-~/Projects/seeboard/tools/flash_gps.sh
+~/Projects/seaboard/tools/flash_gps.sh
 ```
 
 The script will:
@@ -25,7 +25,7 @@ The script will:
 Or flash manually from the firmware directory:
 
 ```bash
-cd /home/akoel/Projects/boat/general/Code/seeboard/esp8266-gps
+cd /home/akoel/Projects/boat/general/Code/seaboard/esp8266-gps
 
 # Check USB port
 ls /dev/ttyUSB*

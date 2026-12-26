@@ -29,7 +29,7 @@ Timeline:
 
 ```bash
 # 1. Change to project directory
-cd /home/akoel/Projects/boat/general/Code/seeboard/esp8266-gps
+cd /home/akoel/Projects/boat/general/Code/seaboard/esp8266-gps
 
 # 2. Check USB port availability
 ls /dev/ttyUSB*
@@ -77,7 +77,7 @@ Longitude: 15.654321
 
 ## Port Configuration
 
-Edit `/home/akoel/Projects/boat/general/Code/seeboard/esp8266-gps/platformio.ini`:
+Edit `/home/akoel/Projects/boat/general/Code/seaboard/esp8266-gps/platformio.ini`:
 
 ```ini
 [env:d1_mini]
@@ -173,7 +173,7 @@ pio run --target upload
 
 ### Clean Build (if compilation fails)
 ```bash
-cd /home/akoel/Projects/boat/general/Code/seeboard/esp8266-gps
+cd /home/akoel/Projects/boat/general/Code/seaboard/esp8266-gps
 pio run --target clean
 pio run --target upload
 ```

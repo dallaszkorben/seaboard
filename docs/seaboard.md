@@ -1,7 +1,7 @@
-# seeBoard — Main Project
+# seaBoard — Main Project
 
 ## Overview
-seeBoard application for Raspberry Pi with 7" touchscreen.
+seaBoard application for Raspberry Pi with 7" touchscreen.
 Three-view layout with GPS coordinates, map, and live camera feed.
 Button panel on the right for view switching.
 
@@ -131,7 +131,7 @@ xserver-command=X -s 0 -dpms
 
 ### 4. Install dependencies
 ```bash
-cd ~/Projects/seeboard
+cd ~/Projects/seaboard
 source venv/bin/activate
 pip install pyserial pynmea2 tkintermapview pillow
 sudo apt install python3-tk
@@ -140,13 +140,13 @@ sudo apt install python3-tk
 ## Project Structure
 
 ```
-~/Projects/seeboard/
+~/Projects/seaboard/
 ├── gps_console.py        ← POC: GPS on console
 ├── gps_gui.py            ← POC: GPS on screen
 ├── camera.py             ← POC: ESP32-CAM stream viewer
 ├── venv/                 ← Python virtual environment
-└── seeboard/         ← Main project
-    ├── seeboard.py           ← Entry point (thin orchestrator, view switching)
+└── seaboard/         ← Main project
+    ├── seaboard.py           ← Entry point (thin orchestrator, view switching)
     ├── coords_view.py    ← COORDS view (GPS display + update loop)
     ├── map_view.py       ← MAP view (offline OpenStreetMap)
     ├── cam_view.py       ← CAM view (multi-camera streams + grid)
@@ -163,9 +163,9 @@ sudo apt install python3-tk
 ## Running
 
 ```bash
-cd ~/Projects/seeboard
+cd ~/Projects/seaboard
 source venv/bin/activate
-python app/seeboard.py
+python app/seaboard.py
 ```
 
 Press **Escape** to exit.
@@ -182,7 +182,7 @@ Press **Escape** to exit.
 Downloaded for Karlskrona area (zoom 8–17, 148 MB):
 - Bounding box: NW(56.225, 15.242) to SE(55.944, 16.118)
 - Stored in: `maps/tiles/osm_tiles.db`
-- Auto-detected by seeboard.py if file exists
+- Auto-detected by seaboard.py if file exists
 
 To re-download or extend:
 ```python
@@ -209,11 +209,11 @@ Key details:
 
 Build & flash (from desktop):
 ```bash
-cd ~/Projects/seeboard/firmware/esp32-cam
+cd ~/Projects/seaboard/firmware/esp32-cam
 pio run -t upload
 ```
 
-## Camera Stream in seeboard.py
+## Camera Stream in seaboard.py
 
 - Background thread continuously reads MJPEG from `http://esp32-cam.local:81/stream`
 - Extracts JPEG frames by finding 0xFFD8/0xFFD9 markers
@@ -316,7 +316,7 @@ pip install zeroconf pillow
 ### Flashing Cameras
 All cameras use the same firmware. Flash from the Pi (with ESP32 connected via USB):
 ```bash
-cd ~/Projects/seeboard/firmware/esp32-cam
+cd ~/Projects/seaboard/firmware/esp32-cam
 pio run -t upload  # connect each ESP32 one at a time
 ```
 
@@ -394,7 +394,7 @@ avahi-browse -rtp _mjpeg._tcp
 arp -a
 ```
 
-**Note**: Each ESP32 can only serve ~1 stream client at a time. If seeboard.py is
+**Note**: Each ESP32 can only serve ~1 stream client at a time. If seaboard.py is
 streaming from a camera (CAM view active), the browser won't connect to that
 same camera. Switch to COORDS/MAP view first to free the stream slot.
 
@@ -420,7 +420,7 @@ same camera. Switch to COORDS/MAP view first to free the stream slot.
 
 ## Auto-start on Boot
 
-seeBoard launches automatically when the Pi boots. This is configured in two places:
+seaBoard launches automatically when the Pi boots. This is configured in two places:
 
 ### 1. Autologin (no password prompt)
 Configured via `raspi-config` → Boot Options → Desktop Autologin.
@@ -432,17 +432,17 @@ Relevant file: `/etc/lightdm/lightdm.conf`
 autologin-user=pi
 ```
 
-### 2. Wayfire autostart (launches seeboard.sh)
-The Wayfire compositor runs `seeboard.sh` after the desktop loads.
+### 2. Wayfire autostart (launches seaboard.sh)
+The Wayfire compositor runs `seaboard.sh` after the desktop loads.
 
 Relevant file: `~/.config/wayfire.ini`
 ```ini
 [autostart]
-seeboard = /home/pi/Projects/seeboard/seeboard.sh
+seaboard = /home/pi/Projects/seaboard/seaboard.sh
 ```
 
 ### 3. Passwordless sudo for hotspot
-`seeboard.sh` activates the WiFi hotspot with `sudo nmcli`. To avoid a password prompt:
+`seaboard.sh` activates the WiFi hotspot with `sudo nmcli`. To avoid a password prompt:
 
 Relevant file: `/etc/sudoers.d/010_pi-nmcli`
 ```
@@ -450,8 +450,8 @@ pi ALL=(ALL) NOPASSWD: /usr/bin/nmcli
 ```
 
 ### 4. Desktop icon (single-click)
-The desktop icon launches seeBoard with a single tap (no double-click needed).
+The desktop icon launches seaBoard with a single tap (no double-click needed).
 
 Relevant files:
-- `~/Desktop/seeboard.desktop` — the shortcut
+- `~/Desktop/seaboard.desktop` — the shortcut
 - `~/.config/libfm/libfm.conf` — `single_click=1` and `quick_exec=1`

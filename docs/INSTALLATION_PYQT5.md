@@ -1,12 +1,12 @@
-# seeBoard PyQt5 Installation Guide
+# seaBoard PyQt5 Installation Guide
 
-This document covers the installation and setup steps for deploying the seeBoard PyQt5 application on a Raspberry Pi.
+This document covers the installation and setup steps for deploying the seaBoard PyQt5 application on a Raspberry Pi.
 
 ## Current Status
 
-- **Active Application**: `app/seeboard_pyqt5.py` (121 KB, PyQt5-based)
-- **Launcher Script**: `seeboard_pyqt5.sh`
-- **Legacy Application**: `app/seeboard_tkinter.py` (kept for reference)
+- **Active Application**: `app/seaboard_pyqt5.py` (121 KB, PyQt5-based)
+- **Launcher Script**: `seaboard_pyqt5.sh`
+- **Legacy Application**: `app/seaboard_tkinter.py` (kept for reference)
 - **Last Updated**: August 22, 2024
 
 ## Installation Steps on Raspberry Pi
@@ -17,11 +17,11 @@ Deploy the repository to the Raspberry Pi:
 
 ```bash
 # From development machine
-rsync -avz --delete ~/Projects/boat/general/Code/seeboard/ pi@10.42.0.1:~/Projects/seeboard/ \
+rsync -avz --delete ~/Projects/boat/general/Code/seaboard/ pi@10.42.0.1:~/Projects/seaboard/ \
   --exclude=.git --exclude=__pycache__ --exclude=*.pyc
 ```
 
-This creates the application at `/home/pi/Projects/seeboard` on the RP.
+This creates the application at `/home/pi/Projects/seaboard` on the RP.
 
 ### 2. Create Python Virtual Environment
 
@@ -29,7 +29,7 @@ SSH into the RP and create a virtual environment:
 
 ```bash
 ssh pi@10.42.0.1
-cd /home/pi/Projects/seeboard
+cd /home/pi/Projects/seaboard
 python3 -m venv venv
 source venv/bin/activate
 pip install --upgrade pip setuptools wheel
@@ -44,7 +44,7 @@ sudo apt-get update
 sudo apt-get install -y python3-pyqt5
 ```
 
-**Note**: `python3-pyqt5.qtwebengine` package is not available in Raspberry Pi repositories. The core PyQt5 package is sufficient for the seeBoard GUI.
+**Note**: `python3-pyqt5.qtwebengine` package is not available in Raspberry Pi repositories. The core PyQt5 package is sufficient for the seaBoard GUI.
 
 ### 4. Install Python Dependencies via pip
 
@@ -75,13 +75,13 @@ python3 -c 'import staticmaps; print("✓ py-staticmaps")'
 
 ### 5. Update Launcher Script
 
-The launcher script must be configured to access system PyQt5 while using the virtual environment for other packages. Update `seeboard_pyqt5.sh`:
+The launcher script must be configured to access system PyQt5 while using the virtual environment for other packages. Update `seaboard_pyqt5.sh`:
 
 ```bash
 #!/bin/bash
-# seeBoard PyQt5 - GUI Application Launcher
+# seaBoard PyQt5 - GUI Application Launcher
 
-cd /home/pi/Projects/seeboard || exit 1
+cd /home/pi/Projects/seaboard || exit 1
 
 # Activate virtual environment
 source venv/bin/activate
@@ -90,7 +90,7 @@ source venv/bin/activate
 export PYTHONPATH="/usr/lib/python3/dist-packages:/usr/lib/python3.11/dist-packages:$PYTHONPATH"
 
 # Run the application
-python3 app/seeboard_pyqt5.py
+python3 app/seaboard_pyqt5.py
 ```
 
 This ensures:
@@ -127,7 +127,7 @@ dtoverlay=miniuart-bt
 
 ### 6. Configuration
 
-The application uses persistent configuration stored at `~/.seeboard/see_board.cfg`:
+The application uses persistent configuration stored at `~/.seaboard/see_board.cfg`:
 
 ```ini
 [gps]
@@ -140,8 +140,8 @@ rotation = 0
 Copy the configuration from development machine if needed:
 
 ```bash
-scp ~/Projects/boat/general/Code/seeboard/home/pi/.seeboard/see_board.cfg \
-  pi@10.42.0.1:~/.seeboard/see_board.cfg
+scp ~/Projects/boat/general/Code/seaboard/home/pi/.seaboard/see_board.cfg \
+  pi@10.42.0.1:~/.seaboard/see_board.cfg
 ```
 
 ## Running the Application
@@ -150,17 +150,17 @@ scp ~/Projects/boat/general/Code/seeboard/home/pi/.seeboard/see_board.cfg \
 
 ```bash
 ssh pi@10.42.0.1
-cd /home/pi/Projects/seeboard
+cd /home/pi/Projects/seaboard
 source venv/bin/activate
 export PYTHONPATH="/usr/lib/python3/dist-packages:/usr/lib/python3.11/dist-packages:$PYTHONPATH"
-python3 app/seeboard_pyqt5.py
+python3 app/seaboard_pyqt5.py
 ```
 
 ### Via Launcher Script
 
 ```bash
-cd /home/pi/Projects/seeboard
-./seeboard_pyqt5.sh
+cd /home/pi/Projects/seaboard
+./seaboard_pyqt5.sh
 ```
 
 The launcher script automatically sets up the environment and runs the application.
@@ -170,22 +170,22 @@ The launcher script automatically sets up the environment and runs the applicati
 Connect to the Pi's display/touchscreen and:
 
 1. Open a terminal
-2. Run: `cd /home/pi/Projects/seeboard && ./seeboard_pyqt5.sh`
-3. Or manually: `cd /home/pi/Projects/seeboard && source venv/bin/activate && export PYTHONPATH="/usr/lib/python3/dist-packages:/usr/lib/python3.11/dist-packages:$PYTHONPATH" && python3 app/seeboard_pyqt5.py`
+2. Run: `cd /home/pi/Projects/seaboard && ./seaboard_pyqt5.sh`
+3. Or manually: `cd /home/pi/Projects/seaboard && source venv/bin/activate && export PYTHONPATH="/usr/lib/python3/dist-packages:/usr/lib/python3.11/dist-packages:$PYTHONPATH" && python3 app/seaboard_pyqt5.py`
 
 ## Installation Summary (August 22, 2024)
 
 ### Completed Steps
 
-1. ✅ **Code deployed to RP**: `/home/pi/Projects/seeboard`
-2. ✅ **Virtual environment created**: `/home/pi/Projects/seeboard/venv`
+1. ✅ **Code deployed to RP**: `/home/pi/Projects/seaboard`
+2. ✅ **Virtual environment created**: `/home/pi/Projects/seaboard/venv`
 3. ✅ **System PyQt5 installed**: `sudo apt-get install -y python3-pyqt5`
 4. ✅ **pip dependencies installed**:
    - pyserial 3.5 (GPS serial communication)
    - pynmea2 1.19.0 (NMEA GPS data parsing)
    - zeroconf 0.132.0 (mDNS camera discovery)
    - py-staticmaps 0.5.0 (Map rendering with static tiles)
-5. ✅ **Launcher script updated and renamed**: `seeboard_pyqt5.sh` with PYTHONPATH configuration
+5. ✅ **Launcher script updated and renamed**: `seaboard_pyqt5.sh` with PYTHONPATH configuration
 6. ✅ **All imports verified**: All modules import successfully
 
 ### Key Design Decisions
@@ -193,7 +193,7 @@ Connect to the Pi's display/touchscreen and:
 **Why System PyQt5?**
 - PyQt5 from PyPI requires compilation (uses SIP builder), which is unreliable on Raspberry Pi
 - System packages are pre-compiled and tested for ARM architecture
-- System PyQt5 (5.15.9) is sufficient for the seeBoard GUI needs
+- System PyQt5 (5.15.9) is sufficient for the seaBoard GUI needs
 
 **Why Virtual Environment?**
 - Isolates application dependencies from system Python
@@ -214,7 +214,7 @@ Connect to the Pi's display/touchscreen and:
 1. Test the application on the RP touchscreen
 2. Verify GPS data reception via `/dev/serial0`
 3. Test camera discovery and streaming
-4. Configure persistent settings in `~/.seeboard/see_board.cfg`
+4. Configure persistent settings in `~/.seaboard/see_board.cfg`
 5. Set up autostart via systemd or crontab if needed
 
 ## Troubleshooting
@@ -233,7 +233,7 @@ Connect to the Pi's display/touchscreen and:
 **Problem**: `ModuleNotFoundError: No module named 'serial'` or similar
 
 **Solution**:
-- Activate the virtual environment: `source /home/pi/Projects/seeboard/venv/bin/activate`
+- Activate the virtual environment: `source /home/pi/Projects/seaboard/venv/bin/activate`
 - Verify packages are installed: `pip list | grep -E 'pyserial|pynmea2|zeroconf'`
 - If missing, install: `pip install pyserial==3.5 pynmea2==1.19.0 zeroconf==0.132.0`
 
@@ -263,28 +263,28 @@ Connect to the Pi's display/touchscreen and:
 **Problem**: `venv/bin/activate: No such file or directory`
 
 **Solution**:
-- Recreate the venv: `cd /home/pi/Projects/seeboard && python3 -m venv venv`
+- Recreate the venv: `cd /home/pi/Projects/seaboard && python3 -m venv venv`
 - Ensure you're in the correct directory before activating
 
 ### Launcher Script Fails
 
-**Problem**: Running `./seeboard_pyqt5.sh` produces errors
+**Problem**: Running `./seaboard_pyqt5.sh` produces errors
 
 **Solution**:
-1. Ensure script is executable: `chmod +x /home/pi/Projects/seeboard/seeboard_pyqt5.sh`
-2. Check script permissions: `ls -la /home/pi/Projects/seeboard/seeboard_pyqt5.sh`
-3. Run manually to see actual error: `bash -x /home/pi/Projects/seeboard/seeboard_pyqt5.sh`
+1. Ensure script is executable: `chmod +x /home/pi/Projects/seaboard/seaboard_pyqt5.sh`
+2. Check script permissions: `ls -la /home/pi/Projects/seaboard/seaboard_pyqt5.sh`
+3. Run manually to see actual error: `bash -x /home/pi/Projects/seaboard/seaboard_pyqt5.sh`
 
 ## Project Structure
 
 ```
-/home/pi/Projects/seeboard/
-├── seeboard_pyqt5.sh               ← PyQt5 launcher
-├── seeboard_tkinter.sh             ← Legacy tkinter launcher
+/home/pi/Projects/seaboard/
+├── seaboard_pyqt5.sh               ← PyQt5 launcher
+├── seaboard_tkinter.sh             ← Legacy tkinter launcher
 ├── venv/                           ← Python virtual environment
 ├── app/
-│   ├── seeboard_pyqt5.py           ← Main PyQt5 application
-│   ├── seeboard_tkinter.py         ← Legacy tkinter app
+│   ├── seaboard_pyqt5.py           ← Main PyQt5 application
+│   ├── seaboard_tkinter.py         ← Legacy tkinter app
 │   ├── gps_core.py                 ← GPS module
 │   ├── cam_discovery.py            ← Camera discovery
 │   ├── route_database.py           ← Route/path database
@@ -310,8 +310,8 @@ The Raspberry Pi acts as a WiFi access point:
 ## Development Workflow
 
 1. Make changes on development machine
-2. Deploy via rsync: `rsync -avz --delete ~/Projects/boat/general/Code/seeboard/ pi@10.42.0.1:~/Projects/seeboard/ --exclude=.git`
-3. SSH into RP and test: `cd /home/pi/Projects/seeboard && source venv/bin/activate && python3 app/seeboard_pyqt5.py`
+2. Deploy via rsync: `rsync -avz --delete ~/Projects/boat/general/Code/seaboard/ pi@10.42.0.1:~/Projects/seaboard/ --exclude=.git`
+3. SSH into RP and test: `cd /home/pi/Projects/seaboard && source venv/bin/activate && python3 app/seaboard_pyqt5.py`
 4. Commit and push changes
 
 ## Known Issues

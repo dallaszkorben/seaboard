@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-seeBoard — Nautical GPS + Camera application.
+seaBoard — Nautical GPS + Camera application.
 
 Touchscreen layout with button panel on the right.
 Views: COORDS, MAP, CAM, CONF — each in its own module.
@@ -15,7 +15,7 @@ import atexit
 
 # Add app/ directory to Python path so that views/ and gps_core are importable
 # without requiring package installation. This lets us run directly with
-# "python app/seeboard.py" from the project root.
+# "python app/seaboard.py" from the project root.
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -97,7 +97,7 @@ def save_config(cfg):
         cfg.set("route_recording", "point_diameter", "8")
 
     with open(CONFIG_FILE, "w") as f:
-        f.write("# seeBoard configuration\n")
+        f.write("# seaBoard configuration\n")
         f.write("#\n")
         f.write("# [gps]\n")
         f.write("#   show_dms_decimals: True / False (default: False)\n")
@@ -134,7 +134,7 @@ route_recorder = RouteRecorder(route_db)
 
 # ─── Main window ───
 root = tk.Tk()
-root.title("seeBoard")
+root.title("seaBoard")
 root.configure(bg='black')
 root.update_idletasks()
 # Fullscreen for touchscreen kiosk use — no window decorations or taskbar

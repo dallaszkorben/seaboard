@@ -23,7 +23,7 @@ source ~/.bashrc
 
 ```bash
 source ~/platformio_venv/bin/activate
-~/Projects/seeboard/tools/flash_gps.sh
+~/Projects/seaboard/tools/flash_gps.sh
 ```
 
 ## Manual Flash
@@ -32,7 +32,7 @@ source ~/platformio_venv/bin/activate
 
 ```bash
 source ~/platformio_venv/bin/activate
-cd ~/Projects/seeboard/esp8266-gps
+cd ~/Projects/seaboard/esp8266-gps
 pio run -t upload
 ```
 
@@ -47,7 +47,7 @@ pio device monitor --baud 115200
 
 ```bash
 source ~/platformio_venv/bin/activate
-cd ~/Projects/seeboard/esp8266-gps
+cd ~/Projects/seaboard/esp8266-gps
 pio run
 ```
 
@@ -55,7 +55,7 @@ pio run
 
 ```bash
 source ~/platformio_venv/bin/activate
-cd ~/Projects/seeboard/esp8266-gps
+cd ~/Projects/seaboard/esp8266-gps
 pio run -t upload --upload-port /dev/ttyUSB0
 ```
 

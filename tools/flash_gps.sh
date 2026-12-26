@@ -22,7 +22,7 @@ if [ ! -d "$HOME/.platformio/packages/toolchain-xtensa-lx106" ]; then
     echo "The toolchain is downloaded automatically on first PlatformIO build."
     echo "Run once with internet connection:"
     echo ""
-    echo "  cd ~/Projects/seeboard/esp8266-gps"
+    echo "  cd ~/Projects/seaboard/esp8266-gps"
     echo "  pio run"
     exit 1
 fi

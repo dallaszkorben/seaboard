@@ -1,4 +1,4 @@
-# seeBoard Development Notes
+# seaBoard Development Notes
 
 ## ⚠️ CRITICAL: GIT WORKFLOW POLICY
 
@@ -122,7 +122,7 @@ class SeeBoardApp(QMainWindow):
 
 ### 4. Overzoom Tile Scaling - Smooth Zooming with Discrete Tile Levels
 
-**Problem:** MBTiles files often contain only selected zoom levels to save space. The seeBoard MBTiles has tiles only at zoom 8, 10, 12, 14, 16 (every other level). Direct mapping would force users to zoom in 4× jumps, creating a jerky experience.
+**Problem:** MBTiles files often contain only selected zoom levels to save space. The seaBoard MBTiles has tiles only at zoom 8, 10, 12, 14, 16 (every other level). Direct mapping would force users to zoom in 4× jumps, creating a jerky experience.
 
 **Solution:** Implement dynamic overzoom scaling that:
 1. Fetches tiles from **adjacent zoom levels** when the requested level doesn't exist
@@ -369,7 +369,7 @@ QPushButton:pressed {
 
 ## Config File Structure
 
-**Location:** `~/Projects/seeboard/see_board.cfg`
+**Location:** `~/Projects/seaboard/see_board.cfg`
 
 **Sections:**
 ```ini
@@ -424,17 +424,17 @@ enabled = False
 
 ### Installation
 
-The application is installed at `/home/pi/Projects/seeboard` on the Raspberry Pi. For complete installation instructions, see `INSTALLATION_PYQT5.md`.
+The application is installed at `/home/pi/Projects/seaboard` on the Raspberry Pi. For complete installation instructions, see `INSTALLATION_PYQT5.md`.
 
 **Quick setup (if not already done):**
 ```bash
 # Deploy code to RP
-rsync -avz --delete ~/Projects/boat/general/Code/seeboard/ pi@10.42.0.1:~/Projects/seeboard/ \
+rsync -avz --delete ~/Projects/boat/general/Code/seaboard/ pi@10.42.0.1:~/Projects/seaboard/ \
   --exclude=.git --exclude=__pycache__ --exclude=*.pyc
 
 # Create virtual environment
 ssh pi@10.42.0.1
-cd /home/pi/Projects/seeboard
+cd /home/pi/Projects/seaboard
 python3 -m venv venv
 source venv/bin/activate
 pip install --upgrade pip setuptools wheel
@@ -447,39 +447,39 @@ pip install pyserial==3.5 pynmea2==1.19.0 zeroconf==0.132.0 py-staticmaps==0.5.0
 **Via launcher script (recommended):**
 ```bash
 ssh pi@10.42.0.1
-cd /home/pi/Projects/seeboard
-./seeboard_pyqt5.sh
+cd /home/pi/Projects/seaboard
+./seaboard_pyqt5.sh
 ```
 
 **Manually (for debugging):**
 ```bash
 ssh pi@10.42.0.1
-cd /home/pi/Projects/seeboard
+cd /home/pi/Projects/seaboard
 source venv/bin/activate
 export PYTHONPATH="/usr/lib/python3/dist-packages:/usr/lib/python3.11/dist-packages:$PYTHONPATH"
-python3 app/seeboard_pyqt5.py
+python3 app/seaboard_pyqt5.py
 ```
 
 **On the Raspberry Pi touchscreen directly:**
 1. Connect to the Pi's display/touchscreen
 2. Open a terminal
-3. Run: `cd /home/pi/Projects/seeboard && ./seeboard_pyqt5.sh`
+3. Run: `cd /home/pi/Projects/seaboard && ./seaboard_pyqt5.sh`
 
 ### Configuration
 
-Configuration file: `~/.seeboard/see_board.cfg`
+Configuration file: `~/.seaboard/see_board.cfg`
 
 Copy from development machine if needed:
 ```bash
-scp ~/Projects/boat/general/Code/seeboard/home/pi/.seeboard/see_board.cfg \
-  pi@10.42.0.1:~/.seeboard/see_board.cfg
+scp ~/Projects/boat/general/Code/seaboard/home/pi/.seaboard/see_board.cfg \
+  pi@10.42.0.1:~/.seaboard/see_board.cfg
 ```
 
 ### Architecture on RP
 
 ```
 Raspberry Pi (WiFi AP: GREEN-BEAN at 10.42.0.1)
-├── seeBoard PyQt5 app (seeboard_pyqt5.py)
+├── seaBoard PyQt5 app (seaboard_pyqt5.py)
 ├── GPS module (NEO-7M via /dev/serial0)
 ├── Camera discovery (mDNS auto-discovery)
 └── WiFi clients:
@@ -512,4 +512,4 @@ See `INSTALLATION_PYQT5.md` for detailed troubleshooting.
 **Framebuffer Platform:** Raspberry Pi 5" touchscreen (linuxfb)
 **PyQt5 Version:** 5.15+
 **Application Status:** Active (PyQt5-based)
-**Launcher:** `seeboard_pyqt5.sh`
+**Launcher:** `seaboard_pyqt5.sh`

@@ -22,15 +22,15 @@ class PathDatabase:
         
         Args:
             config: ConfigLoader instance. If provided, reads db_path from config.
-                   If not provided, uses default ~/.seeboard/seeboard.db
+                   If not provided, uses default ~/.seaboard/seaboard.db
         """
         # Database path from config or default
         if config:
-            db_path_str = config.get_str('database', 'path', default=str(Path.home() / ".seeboard" / "seeboard.db"))
+            db_path_str = config.get_str('database', 'path', default=str(Path.home() / ".seaboard" / "seaboard.db"))
             self.db_path = Path(db_path_str).expanduser()
         else:
             # Fallback to default if no config provided
-            self.db_path = Path.home() / ".seeboard" / "seeboard.db"
+            self.db_path = Path.home() / ".seaboard" / "seaboard.db"
         
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         

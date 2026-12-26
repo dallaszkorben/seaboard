@@ -1,10 +1,10 @@
-# seeBoard Methods Reference
+# seaBoard Methods Reference
 
 ## Global Utility Functions
 
 ### create_styled_button(text, bg_color_hex, text_color, state='active', width=None, height=None)
 
-**Location**: `app/seeboard_pyqt5_direct.py` (module level)
+**Location**: `app/seaboard_pyqt5_direct.py` (module level)
 
 **Purpose**: Create a styled button with consistent appearance across the app with three distinct states.
 
@@ -48,7 +48,7 @@ disable_btn = create_styled_button("DISABLED", "#0000FF", "white", state='inacti
 
 ### MapTab.__init__(config)
 
-**Location**: `app/seeboard_pyqt5_direct.py`, line ~637
+**Location**: `app/seaboard_pyqt5_direct.py`, line ~637
 
 **Purpose**: Initialize the MAP tab with map display, GPS marker, and recording controls.
 
@@ -64,7 +64,7 @@ disable_btn = create_styled_button("DISABLED", "#0000FF", "white", state='inacti
 
 ### MapTab.render_map()
 
-**Location**: `app/seeboard_pyqt5_direct.py`, line ~802
+**Location**: `app/seaboard_pyqt5_direct.py`, line ~802
 
 **Purpose**: Render the map at current center with GPS marker, recorded path line, and position circles.
 
@@ -86,7 +86,7 @@ disable_btn = create_styled_button("DISABLED", "#0000FF", "white", state='inacti
 
 ### MapTab.start_recording()
 
-**Location**: `app/seeboard_pyqt5_direct.py`, line ~970
+**Location**: `app/seaboard_pyqt5_direct.py`, line ~970
 
 **Purpose**: Start recording a new GPS path.
 
@@ -105,7 +105,7 @@ disable_btn = create_styled_button("DISABLED", "#0000FF", "white", state='inacti
 
 ### MapTab.stop_recording()
 
-**Location**: `app/seeboard_pyqt5_direct.py`, line ~1008
+**Location**: `app/seaboard_pyqt5_direct.py`, line ~1008
 
 **Purpose**: Stop the current GPS path recording.
 
@@ -122,7 +122,7 @@ disable_btn = create_styled_button("DISABLED", "#0000FF", "white", state='inacti
 
 ### MapTab._update_recording_button_styles()
 
-**Location**: `app/seeboard_pyqt5_direct.py`, line ~1027
+**Location**: `app/seaboard_pyqt5_direct.py`, line ~1027
 
 **Purpose**: Update REC/STOP button appearances based on recording state.
 
@@ -138,7 +138,7 @@ disable_btn = create_styled_button("DISABLED", "#0000FF", "white", state='inacti
 
 ### MapTab.record_gps_point_if_needed()
 
-**Location**: `app/seeboard_pyqt5_direct.py`, line ~1044
+**Location**: `app/seaboard_pyqt5_direct.py`, line ~1044
 
 **Purpose**: Check if current GPS point should be recorded based on sampling criteria.
 
@@ -154,7 +154,7 @@ disable_btn = create_styled_button("DISABLED", "#0000FF", "white", state='inacti
 
 ### MapTab.on_gps_update(gps_data)
 
-**Location**: `app/seeboard_pyqt5_direct.py`, line ~788
+**Location**: `app/seaboard_pyqt5_direct.py`, line ~788
 
 **Purpose**: Handle GPS position updates from GPS worker thread.
 
@@ -307,7 +307,7 @@ This makes the button states immediately clear to the user without needing text 
 
 ### ConfTab._create_bordered_section(title)
 
-**Location**: `app/seeboard_pyqt5_direct.py`, ConfTab class, line ~2004
+**Location**: `app/seaboard_pyqt5_direct.py`, ConfTab class, line ~2004
 
 **Purpose**: Create a QGroupBox with minimal styling for section grouping.
 
@@ -365,7 +365,7 @@ font_layout.addWidget(self.font_size_value)
 
 ### SLIDER_STYLESHEET
 
-**Location**: `app/seeboard_pyqt5_direct.py`, line ~170
+**Location**: `app/seaboard_pyqt5_direct.py`, line ~170
 
 **Usage**: Applied to all sliders in the app for consistent appearance.
 
@@ -653,7 +653,7 @@ except:
 ```
 
 **Current flow**:
-1. App startup (line 2948): `config_file = os.path.expanduser("~/Projects/seeboard/see_board.cfg")`
+1. App startup (line 2948): `config_file = os.path.expanduser("~/Projects/seaboard/see_board.cfg")`
 2. Load config: `self.config.read(config_file)` 
 3. Create sections if missing (lines 2950-2951)
 4. Pass `self.config` to all tabs in `__init__`
@@ -686,7 +686,7 @@ class ConfigLoader:
         if not self.config.has_section(section):
             self.config.add_section(section)
         self.config.set(section, key, str(value))
-        config_file = os.path.expanduser("~/Projects/seeboard/see_board.cfg")
+        config_file = os.path.expanduser("~/Projects/seaboard/see_board.cfg")
         with open(config_file, 'w') as f:
             self.config.write(f)
 ```

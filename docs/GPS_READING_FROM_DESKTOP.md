@@ -35,12 +35,12 @@ You'll see raw JSON like:
 Open the HTML dashboard in your browser:
 
 ```
-file:///home/akoel/Projects/boat/general/Code/seeboard/gps_dashboard.html
+file:///home/akoel/Projects/boat/general/Code/seaboard/gps_dashboard.html
 ```
 
 Or serve it locally:
 ```bash
-cd ~/Projects/boat/general/Code/seeboard
+cd ~/Projects/boat/general/Code/seaboard
 python3 -m http.server 8000
 ```
 
@@ -97,20 +97,20 @@ Raw JSON response:
 #### Setup
 The dashboard file is already created:
 ```
-~/Projects/boat/general/Code/seeboard/gps_dashboard.html
+~/Projects/boat/general/Code/seaboard/gps_dashboard.html
 ```
 
 #### Usage Option A: Local File
 Simply open in your browser:
 ```
-file:///home/akoel/Projects/boat/general/Code/seeboard/gps_dashboard.html
+file:///home/akoel/Projects/boat/general/Code/seaboard/gps_dashboard.html
 ```
 
 #### Usage Option B: HTTP Server
 Serve the file locally and access from any device on your network:
 
 ```bash
-cd ~/Projects/boat/general/Code/seeboard
+cd ~/Projects/boat/general/Code/seaboard
 python3 -m http.server 8000
 ```
 
@@ -158,7 +158,7 @@ Or from another device on GREEN-BEAN WiFi: `http://10.42.0.21:8000/gps_dashboard
 #### The Script
 A Python client script is provided:
 ```
-~/Projects/boat/general/Code/seeboard/gps_client.py
+~/Projects/boat/general/Code/seaboard/gps_client.py
 ```
 
 #### Setup (One-time)
@@ -171,7 +171,7 @@ pip install requests zeroconf
 
 **Option A: Auto-discover GPS unit (simplest)**
 ```bash
-cd ~/Projects/boat/general/Code/seeboard
+cd ~/Projects/boat/general/Code/seaboard
 python3 gps_client.py
 ```
 
@@ -526,10 +526,10 @@ If dashboard won't load:
 ```bash
 # If opening as file (file://...)
 # Make sure file exists:
-ls -la ~/Projects/boat/general/Code/seeboard/gps_dashboard.html
+ls -la ~/Projects/boat/general/Code/seaboard/gps_dashboard.html
 
 # If serving from Python HTTP server:
-cd ~/Projects/boat/general/Code/seeboard
+cd ~/Projects/boat/general/Code/seaboard
 python3 -m http.server 8000
 
 # Then try: http://localhost:8000/gps_dashboard.html

@@ -17,7 +17,7 @@ Diagnose GPS module communication without OLED, WiFi, or other components. Shows
 
 ### 1. Swap firmware
 ```bash
-cd /home/akoel/Projects/boat/general/Code/seeboard/esp8266-gps
+cd /home/akoel/Projects/boat/general/Code/seaboard/esp8266-gps
 cp src/main.cpp src/main_working.cpp
 cp src/main_diagnostic_gps.cpp src/main.cpp
 ```

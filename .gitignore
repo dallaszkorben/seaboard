@@ -3,6 +3,7 @@
 maps/tiles/osm_tiles.db
 charts
 maps
+mbtiles/
 
 __pycache__/
 *.py[cod]

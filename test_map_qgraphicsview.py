@@ -669,7 +669,7 @@ class MapViewerWindow(QMainWindow):
     def __init__(self, mbtiles_path):
         super().__init__()
         
-        self.setWindowTitle("seeBoard Map Viewer (QGraphicsView)")
+        self.setWindowTitle("seaBoard Map Viewer (QGraphicsView)")
         self.setFixedSize(600, 300)  # Fixed size for testing
         
         # Central widget
@@ -773,7 +773,7 @@ def main():
     """Run the application."""
     # Redirect stdout/stderr to log file for debugging
     import sys
-    log_file = open('/home/pi/Projects/seeboard/touch_debug.log', 'w')
+    log_file = open('/home/pi/Projects/seaboard/touch_debug.log', 'w')
     sys.stdout = log_file
     sys.stderr = log_file
     

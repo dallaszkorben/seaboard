@@ -1,12 +1,12 @@
-# seeBoard Documentation
+# seaBoard Documentation
 
-Complete documentation for the seeBoard GPS + multi-camera system for Raspberry Pi.
+Complete documentation for the seaBoard GPS + multi-camera system for Raspberry Pi.
 
 ## Quick Navigation
 
 ### For First-Time Users
 
-1. **Start here**: [`seeboard.md`](seeboard.md) — Main project overview, hardware setup, and architecture
+1. **Start here**: [`seaboard.md`](seaboard.md) — Main project overview, hardware setup, and architecture
 2. **GPS Setup**: [`GPS_FLASHING_QUICK_REFERENCE.md`](GPS_FLASHING_QUICK_REFERENCE.md) — Flash the ESP8266 GPS unit
 3. **Read GPS from Desktop**: [`GPS_READING_FROM_DESKTOP.md`](GPS_READING_FROM_DESKTOP.md) — Access GPS data from your machine
 4. **ESP32-CAM Setup**: [`esp32-cam.md`](esp32-cam.md) — Flash and configure cameras
@@ -33,7 +33,7 @@ Complete documentation for the seeBoard GPS + multi-camera system for Raspberry 
 
 | Document | Purpose |
 |----------|---------|
-| [`seeboard.md`](seeboard.md) | Main seeBoard app: overview, UI, hardware wiring, features |
+| [`seaboard.md`](seaboard.md) | Main seaBoard app: overview, UI, hardware wiring, features |
 
 #### Other
 
@@ -43,7 +43,7 @@ Complete documentation for the seeBoard GPS + multi-camera system for Raspberry 
 | [`gps_gui.md`](gps_gui.md) | Legacy: GPS GUI POC |
 | [`old_gps_gui.md`](old_gps_gui.md) | Legacy: Old GPS GUI reference |
 
-## What You Can Do With seeBoard
+## What You Can Do With seaBoard
 
 ### View GPS Position
 - **Browser:** Open `http://esp8266-gps.local/gps` in your browser
@@ -51,11 +51,11 @@ Complete documentation for the seeBoard GPS + multi-camera system for Raspberry 
 - **Command-line:** Use `gps_client.py` to read GPS data programmatically
 
 ### View Live Camera Streams
-- Open CAM view in seeBoard app (shows multi-camera grid)
+- Open CAM view in seaBoard app (shows multi-camera grid)
 - Connect directly to camera: `http://esp32-cam.local:81/stream`
 
 ### Display on Offline Map
-- MAP view in seeBoard shows your position on pre-downloaded OpenStreetMap tiles
+- MAP view in seaBoard shows your position on pre-downloaded OpenStreetMap tiles
 - No internet required (tiles stored locally in 148 MB SQLite database)
 
 ### Record Routes & Waypoints
@@ -64,10 +64,10 @@ Complete documentation for the seeBoard GPS + multi-camera system for Raspberry 
 ## File Structure
 
 ```
-seeboard/
+seaboard/
 ├── docs/                          ← You are here
 │   ├── README.md                  ← Navigation guide (this file)
-│   ├── seeboard.md                ← Main app documentation
+│   ├── seaboard.md                ← Main app documentation
 │   ├── esp8266_gps_unit.md        ← GPS unit details
 │   ├── GPS_READING_FROM_DESKTOP.md ← How to read GPS values ⭐ NEW
 │   ├── GPS_FLASHING_QUICK_REFERENCE.md
@@ -76,7 +76,7 @@ seeboard/
 │   └── ... (other docs)
 │
 ├── app/                           ← Main Python app
-│   ├── seeboard.py
+│   ├── seaboard.py
 │   ├── gps_core.py
 │   ├── cam_discovery.py
 │   └── views/
@@ -105,7 +105,7 @@ seeboard/
 
 2. **Beautiful dashboard (recommended):**
    ```
-   file:///home/akoel/Projects/boat/general/Code/seeboard/gps_dashboard.html
+   file:///home/akoel/Projects/boat/general/Code/seaboard/gps_dashboard.html
    ```
 
 3. **Command-line tool:**
@@ -136,14 +136,14 @@ seeboard/
 2. Shell script example: See [`GPS_READING_FROM_DESKTOP.md`](GPS_READING_FROM_DESKTOP.md) → Integration Examples
 3. Node.js example: Same section
 
-### "I want to set up the seeBoard app on the Pi"
+### "I want to set up the seaBoard app on the Pi"
 
-1. Start: [`seeboard.md`](seeboard.md) → Running section
-2. Full setup: [`seeboard.md`](seeboard.md) → Raspberry Pi Setup section
+1. Start: [`seaboard.md`](seaboard.md) → Running section
+2. Full setup: [`seaboard.md`](seaboard.md) → Raspberry Pi Setup section
 
 ### "I want to understand the whole system"
 
-1. Architecture: [`seeboard.md`](seeboard.md) → Overview section
+1. Architecture: [`seaboard.md`](seaboard.md) → Overview section
 2. GPS details: [`esp8266_gps_unit.md`](esp8266_gps_unit.md) → Architecture section
 3. Camera system: [`esp32-cam.md`](esp32-cam.md) → Architecture section
 
@@ -192,7 +192,7 @@ Command-line tool to discover and read GPS data.
 
 **Quick start:**
 ```bash
-cd ~/Projects/boat/general/Code/seeboard
+cd ~/Projects/boat/general/Code/seaboard
 python3 gps_client.py --host esp8266-gps.local --watch
 ```
 
@@ -203,7 +203,7 @@ Beautiful web UI to view GPS data in real-time.
 
 **Quick start:**
 ```bash
-file:///home/akoel/Projects/boat/general/Code/seeboard/gps_dashboard.html
+file:///home/akoel/Projects/boat/general/Code/seaboard/gps_dashboard.html
 ```
 
 See [`GPS_READING_FROM_DESKTOP.md`](GPS_READING_FROM_DESKTOP.md) → Method 2 for full details
@@ -252,7 +252,7 @@ HTML5 dashboard with:
 
 | Document | Version | Last Updated | Status |
 |----------|---------|--------------|--------|
-| seeboard.md | Latest | 2026-07-26 | Complete |
+| seaboard.md | Latest | 2026-07-26 | Complete |
 | esp8266_gps_unit.md | Latest | 2026-07-26 | Complete |
 | GPS_FLASHING_QUICK_REFERENCE.md | 1.0 | 2026-07-26 | Complete |
 | **GPS_READING_FROM_DESKTOP.md** | **1.0** | **2026-08-16** | **🆕 NEW** |

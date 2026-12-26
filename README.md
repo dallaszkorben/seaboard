@@ -1,4 +1,4 @@
-# seeBoard
+# seaBoard
 
 Nautical GPS + multi-camera system for Raspberry Pi with touchscreen.
 
@@ -23,7 +23,7 @@ Nautical GPS + multi-camera system for Raspberry Pi with touchscreen.
 ```
 Raspberry Pi (WiFi AP: GREEN-BEAN)
 ├── GPS via /dev/serial0 (UART)
-├── seeBoard app (tkinter fullscreen)
+├── seaBoard app (tkinter fullscreen)
 └── WiFi clients:
     ├── ESP32-CAM #1 (esp32-cam-a1b2.local)
     ├── ESP32-CAM #2 (esp32-cam-c3d4.local)
@@ -47,8 +47,8 @@ Cameras connect to the Pi's hotspot and advertise themselves via mDNS (`_mjpeg._
 
 ```bash
 # Clone
-git clone https://github.com/dallaszkorben/seeboard.git
-cd seeboard
+git clone https://github.com/dallaszkorben/seaboard.git
+cd seaboard
 
 # Virtual environment
 python3 -m venv venv
@@ -62,7 +62,7 @@ sudo raspi-config  # Interface Options → Serial Port → Login shell: No, Hard
 #   dtoverlay=miniuart-bt
 
 # Run
-./seeboard.sh
+./seaboard.sh
 ```
 
 ### ESP32-CAM Firmware
@@ -79,14 +79,14 @@ See `docs/esp32-cam.md` for detailed firmware documentation.
 ## Project Structure
 
 ```
-seeboard/
-├── seeboard.sh           ← Launcher (activates hotspot + runs app)
+seaboard/
+├── seaboard.sh           ← Launcher (activates hotspot + runs app)
 ├── see_board.cfg         ← Persistent config
 ├── README.md
 ├── requirements.txt
 │
 ├── app/                  ← Pi application (Python)
-│   ├── seeboard.py       ← Entry point
+│   ├── seaboard.py       ← Entry point
 │   ├── gps_core.py       ← GPS serial/NMEA logic
 │   ├── cam_discovery.py  ← mDNS camera auto-discovery
 │   ├── views/
@@ -110,12 +110,12 @@ seeboard/
 │   └── download_tiles.py
 │
 ├── docs/                 ← Documentation
-│   ├── seeboard.md
+│   ├── seaboard.md
 │   ├── esp32-cam.md
 │   └── ...
 │
 └── icons/                ← Desktop icon
-    └── seeBoard.png
+    └── seaBoard.png
 ```
 
 ## Configuration

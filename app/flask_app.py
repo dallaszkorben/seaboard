@@ -19,14 +19,14 @@ app = Flask(__name__,
     template_folder=os.path.join(os.path.dirname(__file__), '..', 'templates'),
     static_folder=os.path.join(os.path.dirname(__file__), '..', 'static'))
 
-# Global instances (will be set by seeboard.py)
+# Global instances (will be set by seaboard.py)
 route_db = None
 route_recorder = None
 config = None
 
 
 def set_context(db, recorder, cfg):
-    """Set global context from seeboard.py"""
+    """Set global context from seaboard.py"""
     global route_db, route_recorder, config
     route_db = db
     route_recorder = recorder

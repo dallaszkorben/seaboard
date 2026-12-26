@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-seeBoard Web Application - Flask backend
+seaBoard Web Application - Flask backend
 
 Replaces tkinter desktop app with web-based UI.
 All views run in the browser, all logic exposed via REST API.
@@ -139,7 +139,7 @@ def save_config(cfg):
         cfg.set("route_recording", "point_diameter", "8")
 
     with open(CONFIG_FILE, "w") as f:
-        f.write("# seeBoard configuration\n")
+        f.write("# seaBoard configuration\n")
         cfg.write(f)
 
 
@@ -430,7 +430,7 @@ def server_error(error):
 if __name__ == '__main__':
     # Run Flask development server
     # In production, use gunicorn or similar
-    print("Starting seeBoard web server...")
+    print("Starting seaBoard web server...")
     print("Open http://localhost:5000 in your browser")
     
     app.run(

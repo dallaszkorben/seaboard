@@ -1,4 +1,4 @@
-# seeBoard Development Best Practices
+# seaBoard Development Best Practices
 
 ## Debug Logs - REMOVE IMMEDIATELY
 

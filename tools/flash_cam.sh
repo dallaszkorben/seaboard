@@ -11,7 +11,7 @@ if grep -q "Raspberry Pi" /proc/device-tree/model 2>/dev/null; then
     echo "ESP32 compilation is too slow on Pi (~5 min) and the toolchain"
     echo "requires ~500 MB of disk space. Flash from a desktop/laptop instead:"
     echo ""
-    echo "  cd ~/Projects/seeboard/firmware/esp32-cam"
+    echo "  cd ~/Projects/seaboard/firmware/esp32-cam"
     echo "  pio run -t upload"
     exit 1
 fi
@@ -31,7 +31,7 @@ if [ ! -d "$HOME/.platformio/packages/toolchain-xtensa-esp32" ]; then
     echo "The toolchain is downloaded automatically on first PlatformIO build."
     echo "Run once with internet connection:"
     echo ""
-    echo "  cd ~/Projects/seeboard/firmware/esp32-cam"
+    echo "  cd ~/Projects/seaboard/firmware/esp32-cam"
     echo "  pio run"
     exit 1
 fi

@@ -21,14 +21,14 @@ source ~/.bashrc
 
 ```bash
 source ~/platformio_venv/bin/activate
-~/Projects/seeboard/tools/flash_cam.sh
+~/Projects/seaboard/tools/flash_cam.sh
 ```
 
 ## Manual Flash
 
 ```bash
 source ~/platformio_venv/bin/activate
-cd ~/Projects/seeboard/esp32-cam
+cd ~/Projects/seaboard/esp32-cam
 pio run -t upload
 ```
 
@@ -43,7 +43,7 @@ pio device monitor --baud 115200
 
 ```bash
 source ~/platformio_venv/bin/activate
-cd ~/Projects/seeboard/esp32-cam
+cd ~/Projects/seaboard/esp32-cam
 pio run
 ```
 
@@ -51,7 +51,7 @@ pio run
 
 ```bash
 source ~/platformio_venv/bin/activate
-cd ~/Projects/seeboard/esp32-cam
+cd ~/Projects/seaboard/esp32-cam
 pio run -t upload --upload-port /dev/ttyUSB0
 ```
 

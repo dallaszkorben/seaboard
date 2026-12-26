@@ -1,7 +1,7 @@
 #!/bin/bash
-# seeBoard PyQt5 - GUI Application Launcher
+# seaBoard PyQt5 - GUI Application Launcher
 
-#cd /home/pi/Projects/seeboard || exit 1
+#cd /home/pi/Projects/seaboard || exit 1
 
 # Activate virtual environment
 source venv/bin/activate
@@ -15,4 +15,4 @@ export DISPLAY=${DISPLAY:-:0}
 export QT_QPA_PLATFORM_PLUGIN_PATH=/usr/lib/python3/dist-packages/PyQt5/plugins/platforms
 
 # Run the application directly (no sudo needed for linuxfb)
-python3 app/seeboard_pyqt5.py
+python3 app/seaboard_pyqt5.py

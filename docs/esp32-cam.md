@@ -54,7 +54,7 @@ OV2640 sensor
 
 ## Project Structure
 ```
-~/Projects/seeboard/firmware/esp32-cam/
+~/Projects/seaboard/firmware/esp32-cam/
 ├── platformio.ini      # Build config (esp-wrover-kit, DIO flash, huge_app)
 ├── src/
 │   └── main.cpp        # Firmware source (commented)
@@ -77,7 +77,7 @@ build_flags = -DBOARD_HAS_PSRAM
 
 ## Building & Flashing
 ```bash
-cd ~/Projects/seeboard/firmware/esp32-cam
+cd ~/Projects/seaboard/firmware/esp32-cam
 pio run              # Build only
 pio run -t upload    # Build + flash
 ```
@@ -133,7 +133,7 @@ MDNS.addService("mjpeg", "tcp", 81);
 ### Flashing multiple cameras
 Each camera gets a unique name automatically (from MAC). Just flash the same firmware to all:
 ```bash
-cd ~/Projects/seeboard/firmware/esp32-cam
+cd ~/Projects/seaboard/firmware/esp32-cam
 # Connect each ESP32 one at a time and run:
 pio run -t upload
 ```

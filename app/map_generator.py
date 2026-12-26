@@ -216,7 +216,7 @@ def generate_map_html(coordinates, route_info=None, config=None):
     return html
 
 
-def generate_map_file(coordinates, route_info=None, config=None, output_file='/tmp/seeboard_map.html'):
+def generate_map_file(coordinates, route_info=None, config=None, output_file='/tmp/seaboard_map.html'):
     """
     Generate and save map to HTML file
     

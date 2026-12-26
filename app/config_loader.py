@@ -1,5 +1,5 @@
 """
-Centralized configuration loading and management for seeBoard
+Centralized configuration loading and management for seaBoard
 Handles all config file I/O with consistent error handling and type conversion
 """
 
@@ -10,7 +10,7 @@ from configparser import ConfigParser
 class ConfigLoader:
     """Centralized config access with consistent error handling"""
     
-    CONFIG_PATH = os.path.expanduser("~/.seeboard/see_board.cfg")
+    CONFIG_PATH = os.path.expanduser("~/.seaboard/see_board.cfg")
     
     def __init__(self, config):
         """
@@ -26,7 +26,7 @@ class ConfigLoader:
             self.config.add_section('database')
         
         if not self.config.has_option('database', 'path'):
-            default_db_path = os.path.expanduser("~/.seeboard/seeboard.db")
+            default_db_path = os.path.expanduser("~/.seaboard/seaboard.db")
             self.config.set('database', 'path', default_db_path)
     
     def get_int(self, section, key, default=0):

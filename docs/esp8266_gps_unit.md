@@ -20,7 +20,7 @@ monitor_port = /dev/ttyUSB0
 
 ### Step 3: Flash Firmware
 ```bash
-cd /home/akoel/Projects/boat/general/Code/seeboard/esp8266-gps
+cd /home/akoel/Projects/boat/general/Code/seaboard/esp8266-gps
 pio run --target upload
 ```
 **Wait for "SUCCESS" message.**
@@ -188,7 +188,7 @@ ESP8266 Power On
 
 ### Use Case 2: Networked GPS (with Raspberry Pi)
 
-**Scenario:** You want to display GPS data on the seeBoard touchscreen.
+**Scenario:** You want to display GPS data on the seaBoard touchscreen.
 
 **What happens:**
 1. Raspberry Pi creates GREEN-BEAN hotspot
@@ -197,7 +197,7 @@ ESP8266 Power On
 4. OLED shows "WiFi: Connected" + IP address
 5. Broadcasts itself via mDNS as `esp8266-gps-XXYY`
 6. Raspberry Pi discovers it and can read GPS data
-7. **Result:** seeBoard shows your position from the networked unit, with OLED also showing coordinates
+7. **Result:** seaBoard shows your position from the networked unit, with OLED also showing coordinates
 
 ### Use Case 3: Multiple GPS Units (Mixed Mode)
 
@@ -207,7 +207,7 @@ ESP8266 Power On
 1. Local GPS on Raspberry Pi (wired to /dev/serial0) — always priority
 2. Unit #1 powers on without WiFi → standalone OLED display
 3. Unit #2 powers on, finds GREEN-BEAN → networked to Pi
-4. Raspberry Pi's seeBoard shows local GPS (highest priority)
+4. Raspberry Pi's seaBoard shows local GPS (highest priority)
 5. Unit #1 OLED shows its own position (standalone)
 6. Unit #2 OLED shows its own position (networked, also available to Pi)
 7. **Result:** Flexible system with local, standalone, and networked options
@@ -929,12 +929,12 @@ pio run --target upload
 2. Use ferrite clamps on GPS wires
 3. Separate power supply for GPS module (isolated from WiFi)
 
-## Integration with seeBoard Application
+## Integration with seaBoard Application
 
-### Modify seeboard.py to support GPS units
+### Modify seaboard.py to support GPS units
 
 ```python
-# In seeboard.py, initialize both discovery systems
+# In seaboard.py, initialize both discovery systems
 from cam_discovery import start as start_cam_discovery
 from gps_discovery import start as start_gps_discovery
 
