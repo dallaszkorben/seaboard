@@ -1426,6 +1426,17 @@ class CoordsTab(QWidget):
         coords_layout.addWidget(self.lon_label)
         
         coordinates_container.setLayout(coords_layout)
+        
+        # ─── TOP SPACER (stretches) ───
+        top_spacer = QWidget()
+        top_spacer.setStyleSheet(f"background-color: {bg_color_hex};")
+        top_spacer_layout = QVBoxLayout()
+        top_spacer_layout.setContentsMargins(0, 0, 0, 0)
+        top_spacer_layout.setSpacing(0)
+        top_spacer.setLayout(top_spacer_layout)
+        main_layout.addWidget(top_spacer, 1)  # Stretch to center coordinates vertically
+        
+        # Add coordinates (now centered)
         main_layout.addWidget(coordinates_container)
         
         # ─── MIDDLE CONTAINER: Spacer (stretches) ───
