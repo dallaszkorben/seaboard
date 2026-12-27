@@ -108,7 +108,7 @@ class MapTab(QWidget):
             self.recorder = None
         
         # Find MBTiles
-        mbtiles_dir = Path(__file__).parent.parent / "mbtiles"
+        mbtiles_dir = Path(__file__).parent.parent.parent / "mbtiles"
         if not mbtiles_dir.exists():
             mbtiles_dir = Path.home() / "Projects/seaboard/mbtiles"
         
