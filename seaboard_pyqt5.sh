@@ -15,5 +15,5 @@ export PYTHONUNBUFFERED=1
 export DISPLAY=${DISPLAY:-:0}
 export QT_QPA_PLATFORM_PLUGIN_PATH=/usr/lib/python3/dist-packages/PyQt5/plugins/platforms
 
-# Run the application (logs go to ~/.seaboard/)
-exec python3 app/seaboard_pyqt5.py
+# Run the application (logs go to ~/.seaboard/seaboard.log)
+exec python3 app/seaboard_pyqt5.py 2>&1

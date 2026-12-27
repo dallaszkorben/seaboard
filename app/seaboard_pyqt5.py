@@ -18,7 +18,7 @@ import tempfile
 # Create .seaboard directory if it doesn't exist
 _seaboard_dir = os.path.expanduser('~/.seaboard')
 os.makedirs(_seaboard_dir, exist_ok=True)
-LOG_FILE = os.path.join(_seaboard_dir, 'seaboard_debug.log')
+LOG_FILE = os.path.join(_seaboard_dir, 'seaboard.log')
 
 def log(msg):
     timestamp = datetime.now().strftime('%H:%M:%S.%f')[:-3]
