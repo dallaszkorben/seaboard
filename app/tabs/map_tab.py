@@ -42,11 +42,12 @@ class MapCanvas(QGraphicsView):
     # Missing levels are interpolated via overzoom scaling
     AVAILABLE_ZOOMS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
     
-    def __init__(self, mbtiles_path, config=None):
+    def __init__(self, mbtiles_path, config=None, route_recorder=None):
         super().__init__()
         
         # Store config for accessing pan_step_pixels and other settings
         self.config = config
+        self.route_recorder = route_recorder
         
         # CRITICAL FIX FOR RP: Disable touch input to prevent CPU loop
         # RP touchscreen generates continuous touch events causing Qt event loop to run at 100%+ CPU
@@ -2470,7 +2471,7 @@ class MapTab(QWidget):
         
         # Map canvas (QGraphicsView with touch support)
         if mbtiles_path:
-            self.canvas = MapCanvas(mbtiles_path, config=self.config)
+            self.canvas = MapCanvas(mbtiles_path, config=self.config, route_recorder=self.route_recorder)
             self.canvas.parent_map_tab = self  # Reference back to MapTab for recording state
             main_layout.addWidget(self.canvas, 1)
             
