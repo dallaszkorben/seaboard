@@ -2065,7 +2065,7 @@ class MapRenderer:
         if -50 < px < canvas_width + 50 and -50 < py < canvas_height + 50:
             # Load the water droplet PNG marker
             marker_path = os.path.join(
-                os.path.dirname(os.path.dirname(__file__)),
+                os.path.dirname(os.path.dirname(os.path.dirname(__file__))),
                 'images',
                 'water-droplet.png'
             )
