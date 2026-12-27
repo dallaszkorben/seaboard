@@ -145,8 +145,25 @@ class MapTab(QWidget):
             self.recorder = None
         
         # Find MBTiles
-        mbtiles_dir = Path(__file__).parent.parent / "mbtiles"
+        # PURPOSE: Locate MBTiles file for map rendering
+        # WHY: Map tiles are stored offline in .mbtiles format
+        # WHEN: During MapTab initialization
+        # SERVES: Provides path to tile database for MapCanvas
+        # 
+        # NOTE: Seaboard directory structure:
+        # Seaboard/
+        #   ├── mbtiles/          ← Map tiles here
+        #   └── app/
+        #       └── tabs/
+        #           └── map_tab.py  ← __file__ is here
+        # 
+        # So from __file__ in tabs/map_tab.py:
+        # __file__.parent = tabs/
+        # __file__.parent.parent = app/
+        # __file__.parent.parent.parent = Seaboard/
+        mbtiles_dir = Path(__file__).parent.parent.parent / "mbtiles"
         if not mbtiles_dir.exists():
+            # Fallback: check alternative location
             mbtiles_dir = Path.home() / "Projects/seaboard/mbtiles"
         
         mbtiles_files = list(mbtiles_dir.glob("*.mbtiles"))
@@ -154,6 +171,7 @@ class MapTab(QWidget):
             mbtiles_path = str(mbtiles_files[0])
         else:
             mbtiles_path = None
+            print(f"[MAP_TAB] WARNING: MBTiles not found at {mbtiles_dir}")
         
         # Create UI
         main_layout = QVBoxLayout()
