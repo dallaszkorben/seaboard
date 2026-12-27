@@ -5491,6 +5491,7 @@ class InfoTab(QWidget):
         app_name_font = QFont("Arial", int(72 * scale_factor), QFont.Bold)
         app_name_label.setFont(app_name_font)
         app_name_label.setAlignment(Qt.AlignCenter)
+        app_name_label.setStyleSheet("color: #000000;")  # Dark black text for visibility
         info_layout.addWidget(app_name_label)
         
         # Version
@@ -5513,6 +5514,7 @@ class InfoTab(QWidget):
         description_label.setFont(description_font)
         description_label.setAlignment(Qt.AlignCenter)
         description_label.setWordWrap(True)
+        description_label.setStyleSheet("color: #333333;")  # Dark grey text for visibility
         info_layout.addWidget(description_label)
         
         # Usage information
@@ -5543,7 +5545,7 @@ class InfoTab(QWidget):
         usage_label.setFont(usage_font)
         usage_label.setAlignment(Qt.AlignLeft | Qt.AlignTop)
         usage_label.setWordWrap(True)
-        usage_label.setStyleSheet("background-color: #F5F5F5; padding: 10px; border-radius: 5px;")
+        usage_label.setStyleSheet("background-color: #F5F5F5; color: #000000; padding: 10px; border-radius: 5px;")  # Dark text on light background
         info_layout.addWidget(usage_label)
         
         info_container.setLayout(info_layout)
@@ -5728,6 +5730,9 @@ class SeeBoardApp(QMainWindow):
         self.tabs.addTab(self.cam_tab, self.TAB_NAMES['cam'])
         self.tabs.addTab(self.conf_tab, self.TAB_NAMES['conf'])
         self.tabs.addTab(self.exit_tab, self.TAB_NAMES['exit'])
+        
+        # Set GPS tab (index 1) as default on startup instead of hamburger menu (index 0)
+        self.tabs.setCurrentIndex(1)
         
         # Configure hamburger menu (info) tab to have minimal width
         # First tab (index 0) shows just the hamburger icon, so it needs much less space
