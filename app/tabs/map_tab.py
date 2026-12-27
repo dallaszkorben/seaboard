@@ -28,6 +28,33 @@ import gps_core
 import map_generator
 from map_renderer import MapRenderer, MapCache
 
+
+def _find_mbtiles_path():
+    """Find mbtiles file in correct location.
+    
+    PURPOSE: Centralized mbtiles path resolution
+    WHEN: Called from MapTab and test code
+    SERVES: Single source of truth for mbtiles location
+    
+    Returns absolute path to mbtiles file, or None if not found.
+    """
+    # From tabs/map_tab.py, navigate: tabs → app → seaboard → mbtiles
+    mbtiles_dir = Path(__file__).parent.parent.parent / "mbtiles"
+    
+    if mbtiles_dir.exists():
+        mbtiles_files = list(mbtiles_dir.glob("*.mbtiles"))
+        if mbtiles_files:
+            return str(mbtiles_files[0])
+    
+    # Fallback: try home directory
+    fallback_dir = Path.home() / "Projects/seaboard/mbtiles"
+    if fallback_dir.exists():
+        mbtiles_files = list(fallback_dir.glob("*.mbtiles"))
+        if mbtiles_files:
+            return str(mbtiles_files[0])
+    
+    return None
+
 class MapCanvas(QGraphicsView):
     """
     PyQt5 Map Viewer using QGraphicsView (proven architecture).
@@ -2185,14 +2212,11 @@ class MapViewerWindow(QMainWindow):
 def main():
     """Run the application."""
     # Find MBTiles file
-    mbtiles_dir = Path(__file__).parent / "mbtiles"
-    mbtiles_files = list(mbtiles_dir.glob("*.mbtiles"))
+    mbtiles_path = _find_mbtiles_path()
     
-    if not mbtiles_files:
-        print("Error: No .mbtiles files found in mbtiles/ directory")
+    if not mbtiles_path:
+        print("Error: No .mbtiles files found")
         sys.exit(1)
-    
-    mbtiles_path = mbtiles_files[0]
     print(f"Using MBTiles: {mbtiles_path}")
     
     app = QApplication(sys.argv)
@@ -2454,15 +2478,7 @@ class MapTab(QWidget):
             self.recorder = None
         
         # Find MBTiles
-        mbtiles_dir = Path(__file__).parent.parent / "mbtiles"
-        if not mbtiles_dir.exists():
-            mbtiles_dir = Path.home() / "Projects/seaboard/mbtiles"
-        
-        mbtiles_files = list(mbtiles_dir.glob("*.mbtiles"))
-        if mbtiles_files:
-            mbtiles_path = str(mbtiles_files[0])
-        else:
-            mbtiles_path = None
+        mbtiles_path = _find_mbtiles_path()
         
         # Create UI
         main_layout = QVBoxLayout()
