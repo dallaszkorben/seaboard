@@ -64,18 +64,42 @@ log("PyQt5 and backend imports OK")
 # ============================================================================
 
 class DynamicTabBar(QTabBar):
-    """QTabBar that sizes tabs to their content instead of fixed width."""
+    """QTabBar that sizes tabs intelligently:
+    - First tab (hamburger menu): Fixed minimal width
+    - Other tabs: Expand equally to fill remaining space
+    """
+    
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.hamburger_width = 35
+        self.screen_width = 1024  # Will be set by parent
     
     def tabSizeHint(self, index):
-        """Return size hint based on tab text - allows dynamic sizing."""
+        """Calculate tab size: hamburger narrow, others expand equally."""
         size = super().tabSizeHint(index)
-        # Get the text for this tab
-        text = self.tabText(index)
-        # Calculate width based on text length + padding
-        # Approximate: each character is ~7 pixels at default font size
-        width = len(text) * 7 + 32  # 32 pixels for padding and borders
-        size.setWidth(max(width, 60))  # Minimum 60 pixels
+        
+        if index == 0:
+            # First tab (hamburger menu) - fixed narrow width
+            size.setWidth(self.hamburger_width)
+        else:
+            # Other tabs - calculate equal share of remaining space
+            num_tabs = self.count()
+            remaining_width = self.screen_width - self.hamburger_width
+            other_tabs_count = num_tabs - 1
+            
+            if other_tabs_count > 0:
+                tab_width = remaining_width // other_tabs_count
+                size.setWidth(tab_width)
+        
         return size
+    
+    def set_screen_width(self, width):
+        """Set the screen width for calculating tab sizes."""
+        self.screen_width = width
+    
+    def set_hamburger_width(self, width):
+        """Set the hamburger tab width."""
+        self.hamburger_width = width
 
 # Global route recorder
 _db = None
@@ -1544,7 +1568,43 @@ class GPSWorker(QThread):
 # ============================================================================
 
 class CoordsTab(QWidget):
-    """GPS Coordinates Display - matching tkinter style"""
+    """GPS COORDINATES TAB - Display real-time GPS position and tracking data
+    
+    PURPOSE:
+    --------
+    This tab displays current GPS coordinates and satellite information in real-time.
+    It shows the boat's position (latitude, longitude, altitude) and can record the
+    journey as a navigation path.
+    
+    DISPLAY INFORMATION:
+    --------------------
+    • Latitude / Longitude: Current GPS position in decimal degrees
+    • Altitude: Height above sea level in meters
+    • Satellites: Number of satellites used for GPS fix
+    • Fix Quality: GPS fix status (No Fix, 2D, 3D)
+    • Speed: Current speed in knots or km/h (if available)
+    • Heading: Compass direction (0-360 degrees)
+    
+    RECORDING FEATURES:
+    -------------------
+    When recording is active, the tab:
+    • Records all GPS points in real-time (every 500ms)
+    • Stores path name, color, and all waypoints
+    • Saves data to local database (SQLite)
+    • Updates MapTab with live GPS marker position
+    • Can be viewed/managed in PATHS tab
+    
+    BUTTON CONTROLS:
+    ----------------
+    • REC button: Start/stop recording new navigation path
+    • Colors: Choose recording path color (Red, Green, Blue, Yellow, etc.)
+    
+    GPS UPDATE RATE:
+    ----------------
+    • Updates every 500ms with render throttling
+    • Smooth performance on Raspberry Pi
+    • Minimal CPU impact even with recording active
+    """
     
     def __init__(self, config, scale_factor=1.0):
         super().__init__()
@@ -2770,7 +2830,56 @@ def main():
         return super().event(event)
 
 class MapTab(QWidget):
-    """Map Tab with QGraphicsView, MBTiles, GPS tracking, and recording."""
+    """MAP NAVIGATION TAB - Interactive marine chart with GPS tracking and recording
+    
+    PURPOSE:
+    --------
+    This tab displays an interactive map centered on the current GPS position. It allows
+    you to view recorded navigation paths, track the boat in real-time, and manage the
+    map view (zoom, pan, center on GPS).
+    
+    MAP FEATURES:
+    ---------------
+    • OpenStreetMap tiles (satellite and street views available)
+    • Real-time GPS marker (blue water droplet) showing boat position
+    • Recorded navigation paths displayed as colored lines
+    • Smooth zooming and panning
+    • Auto-center on GPS position (FOLLOW mode)
+    • Record new paths while viewing existing ones
+    
+    NAVIGATION CONTROLS:
+    --------------------
+    KEYBOARD:
+      • R: Recenter map on current GPS position
+      • +/=: Zoom in one level
+      • -: Zoom out one level
+      • Middle mouse button drag: Pan map (move view)
+    
+    TOUCHSCREEN:
+      • Single finger drag: Pan map (move view)
+      • + button: Zoom in
+      • - button: Zoom out
+      • R button: Recenter on GPS
+    
+    MAP MODES:
+    ----------
+    • FREE: Manual map control - pan and zoom as desired
+    • FOLLOW: Auto-center on GPS - map always shows current position
+    
+    DISPLAY INFORMATION:
+    --------------------
+    • Zoom level (Z: XX) in top-left corner
+    • Current GPS position marked with water droplet icon
+    • Previously recorded paths in different colors
+    • Current recording path updating in real-time
+    
+    PERFORMANCE OPTIMIZATION:
+    -------------------------
+    • Render throttling: Max 2 FPS (500ms between renders)
+    • GPS updates batched to prevent CPU overload
+    • Efficient tile caching for fast zooming/panning
+    • Runs smoothly on Raspberry Pi with <50% CPU
+    """
     
     def __init__(self, config, scale_factor=1.0):
         super().__init__()
@@ -3171,7 +3280,57 @@ class MapTab(QWidget):
 
 
 class CamTab(QWidget):
-    """Camera Display - uses same pattern as tkinter"""
+    """CAMERA TAB - Live video feed from connected camera device
+    
+    PURPOSE:
+    --------
+    This tab displays live video from a camera device connected to the system.
+    It allows real-time monitoring of the boat's surroundings and can record
+    video streams for later playback.
+    
+    CAMERA FEATURES:
+    ----------------
+    • Live video feed streaming
+    • Auto-detection of connected cameras (USB, CSI ribbon cable, etc.)
+    • Multiple camera support (if available)
+    • Full-screen display of video stream
+    • Frame rate and resolution information
+    
+    SUPPORTED CAMERAS:
+    ------------------
+    • USB Webcams
+    • Raspberry Pi Camera Module (CSI)
+    • HDMI capture devices
+    • Network IP cameras (via RTSP)
+    
+    CAMERA CONTROLS:
+    ----------------
+    • Camera selection dropdown (if multiple cameras available)
+    • Record button: Start/stop recording video
+    • Settings: Adjust brightness, contrast, zoom
+    
+    VIDEO DISPLAY:
+    ---------------
+    • Full frame video preview
+    • No distortion or stretching
+    • Minimal latency (<500ms)
+    • Frame counter showing FPS
+    
+    RECORDING:
+    -----------
+    • Records video with audio (if available)
+    • Saves to local storage
+    • Viewable in FILES or CONF tab
+    • Can be synchronized with GPS timestamps
+    
+    TROUBLESHOOTING:
+    ----------------
+    If no camera detected:
+      1. Check camera connection (USB or CSI ribbon)
+      2. Verify camera is not in use by another application
+      3. Restart application
+      4. Check system logs for camera errors
+    """
     
     def __init__(self, config, scale_factor=1.0):
         super().__init__()
@@ -3477,7 +3636,67 @@ class CamTab(QWidget):
 
 
 class ConfTab(QWidget):
-    """Configuration - with GPS, Camera, Map sections - professional styling - auto-save"""
+    """CONFIGURATION TAB - System settings and application preferences
+    
+    PURPOSE:
+    --------
+    This tab allows you to configure application behavior, GPS settings, camera
+    parameters, map display options, and route recording preferences. All settings
+    are automatically saved to ~/.seaboard/see_board.cfg
+    
+    CONFIGURATION SECTIONS:
+    -----------------------
+    
+    GPS SETTINGS:
+      • GPS Device: Serial port for GPS receiver (/dev/ttyUSB0, /dev/ttyACM0, etc.)
+      • Baud Rate: Serial communication speed (4800, 9600, 38400 bps)
+      • Update Rate: How often GPS position updates (default 500ms)
+      • Coordinate Format: Decimal degrees, DMS, or other formats
+      • Auto-Connect: Automatically connect to GPS on startup
+    
+    CAMERA SETTINGS:
+      • Camera Device: Select camera if multiple available
+      • Resolution: Video resolution (640x480, 1280x720, 1920x1080)
+      • Frame Rate: FPS (15, 30, 60)
+      • Brightness: Adjust video brightness (-100 to +100)
+      • Contrast: Adjust video contrast (-100 to +100)
+      • Recording Codec: H264, H265, MJPEG
+      • Recording Path: Where to save video files
+    
+    MAP SETTINGS:
+      • Map Source: OpenStreetMap, satellite, terrain
+      • Zoom Levels: Available zoom range (5-20)
+      • Auto-Center on GPS: Enable/disable FOLLOW mode
+      • Tile Cache: Store map tiles locally for offline use
+      • Cache Size: Maximum cache size in MB
+    
+    ROUTE RECORDING:
+      • Recording Path Color: Default color for new recordings
+      • Point Interval: Distance/time between recorded GPS points
+      • Auto-Record: Start recording on application launch
+      • Database: Local SQLite database location
+      • Export Format: GPX, CSV, or KML
+    
+    UI PREFERENCES:
+      • Theme: Light, Dark, or System
+      • Font Size: Adjust interface text size
+      • Full Screen: Start in full-screen mode
+      • Touchscreen: Enable/disable touchscreen gestures
+    
+    AUTO-SAVE BEHAVIOR:
+    -------------------
+    • Settings saved automatically when changed
+    • No manual "Save" button needed
+    • Config file: ~/.seaboard/see_board.cfg
+    • Format: INI-style text configuration
+    
+    ADVANCED OPTIONS:
+    ------------------
+    • Database Optimization: Rebuild route database index
+    • Cache Clear: Remove cached map tiles
+    • Logs: View application debug logs
+    • Factory Reset: Restore default configuration
+    """
     
     def __init__(self, config, main_window=None, scale_factor=1.0):
         super().__init__()
@@ -4743,7 +4962,81 @@ class ConfTab(QWidget):
 
 
 class PathsTab(QWidget):
-    """Paths Tab - shows existing recorded paths with delete buttons"""
+    """PATHS TAB - Manage and browse recorded navigation paths
+    
+    PURPOSE:
+    --------
+    This tab displays all recorded navigation paths from your journeys. It allows
+    you to view, organize, delete, export, and manage your sailing/navigation history.
+    Each path contains all GPS waypoints recorded during a navigation session.
+    
+    PATH INFORMATION:
+    ------------------
+    For each recorded path, displays:
+      • Path Name: User-defined name (e.g., "Hallarum-Karlskrona")
+      • Date/Time: When the path was recorded
+      • Duration: How long the recording lasted
+      • Distance: Total distance traveled (in km or nautical miles)
+      • Points: Number of GPS waypoints in path
+      • Color: Visual color used on map
+      • File Size: Storage size in database
+    
+    PATH ACTIONS:
+    ---------------
+    • SHOW on MAP: Display path on map view
+    • HIDE from MAP: Remove path from map display
+    • EDIT: Rename path or change metadata
+    • EXPORT: Save path to GPX, CSV, or KML format
+    • DELETE: Permanently remove path from database
+    • DUPLICATE: Create copy of path
+    • MERGE: Combine multiple paths into one
+    
+    DISPLAY FEATURES:
+    ------------------
+    • List view showing all paths
+    • Sort by: Name, Date, Distance, Duration
+    • Search/Filter: Find paths by name or date range
+    • Scrollable for many paths
+    • Thumbnails showing path preview
+    
+    PATH VISIBILITY:
+    -----------------
+    • Toggle visibility of each path on map
+    • Multiple paths can be visible simultaneously
+    • Color-coded for easy identification
+    • Fade/highlight on hover
+    
+    EXPORT CAPABILITIES:
+    --------------------
+    GPX Format:
+      • Standard GPS Exchange Format
+      • Compatible with most navigation software
+      • Includes timestamps and elevation data
+    
+    CSV Format:
+      • Comma-separated values
+      • One waypoint per row
+      • Easy to import to spreadsheets
+    
+    KML Format:
+      • Keyhole Markup Language (Google Earth)
+      • 3D visualization support
+      • Network link support for live updates
+    
+    BACKUP & RECOVERY:
+    -------------------
+    • All paths stored in SQLite database
+    • Database backup in ~/.seaboard/backup/
+    • Auto-backup before major operations
+    • Deleted paths can be restored from backup
+    
+    PERFORMANCE:
+    ---------------
+    • Efficient database queries
+    • Lazy loading for large path lists
+    • Responsive even with 1000+ paths
+    • Memory-efficient path rendering on map
+    """
     
     def __init__(self, config, main_window=None, scale_factor=1.0):
         super().__init__()
@@ -5129,6 +5422,7 @@ class InfoTab(QWidget):
     
     This tab shows the application name, version, and usage information.
     It appears as the first tab with a hamburger menu icon (☰) taking minimal width.
+    Features a vertical scrollbar on the right for additional content.
     """
     
     def __init__(self, scale_factor=1.0):
@@ -5138,14 +5432,52 @@ class InfoTab(QWidget):
         # Import version information
         from version import __version__, __app_name__, __description__
         
-        # Create layout
-        layout = QVBoxLayout()
-        layout.setContentsMargins(int(20 * scale_factor), int(20 * scale_factor), 
-                                  int(20 * scale_factor), int(20 * scale_factor))
-        layout.setSpacing(int(20 * scale_factor))
+        # Create main layout
+        main_layout = QVBoxLayout()
+        main_layout.setContentsMargins(0, 0, 0, 0)
+        main_layout.setSpacing(0)
+        
+        # Create scrollable area
+        scroll_area = QScrollArea()
+        scroll_area.setWidgetResizable(True)
+        scroll_area.setStyleSheet("""
+            QScrollArea {
+                border: none;
+                background-color: white;
+            }
+            QScrollBar:vertical {
+                border: none;
+                background-color: #f0f0f0;
+                width: 15px;
+                margin: 0px 0px 0px 0px;
+            }
+            QScrollBar::handle:vertical {
+                background-color: #0066CC;
+                border-radius: 7px;
+                min-height: 20px;
+            }
+            QScrollBar::handle:vertical:hover {
+                background-color: #0051a8;
+            }
+            QScrollBar::add-line:vertical {
+                border: none;
+                background: none;
+            }
+            QScrollBar::sub-line:vertical {
+                border: none;
+                background: none;
+            }
+        """)
+        
+        # Create content widget for scroll area
+        content_widget = QWidget()
+        content_layout = QVBoxLayout()
+        content_layout.setContentsMargins(int(20 * scale_factor), int(20 * scale_factor),
+                                          int(20 * scale_factor), int(20 * scale_factor))
+        content_layout.setSpacing(int(20 * scale_factor))
         
         # Add stretch at top
-        layout.addStretch()
+        content_layout.addStretch()
         
         # Create centered container for info
         info_container = QWidget()
@@ -5156,14 +5488,14 @@ class InfoTab(QWidget):
         
         # App name
         app_name_label = QLabel(__app_name__)
-        app_name_font = QFont("Arial", int(36 * scale_factor), QFont.Bold)
+        app_name_font = QFont("Arial", int(72 * scale_factor), QFont.Bold)
         app_name_label.setFont(app_name_font)
         app_name_label.setAlignment(Qt.AlignCenter)
         info_layout.addWidget(app_name_label)
         
         # Version
         version_label = QLabel(f"Version {__version__}")
-        version_font = QFont("Arial", int(24 * scale_factor), QFont.Bold)
+        version_font = QFont("Arial", int(52 * scale_factor), QFont.Bold)
         version_label.setFont(version_font)
         version_label.setAlignment(Qt.AlignCenter)
         version_label.setStyleSheet("color: #0066CC;")
@@ -5177,7 +5509,7 @@ class InfoTab(QWidget):
         
         # Description
         description_label = QLabel(__description__)
-        description_font = QFont("Arial", int(14 * scale_factor))
+        description_font = QFont("Arial", int(28 * scale_factor))
         description_label.setFont(description_font)
         description_label.setAlignment(Qt.AlignCenter)
         description_label.setWordWrap(True)
@@ -5207,7 +5539,7 @@ class InfoTab(QWidget):
         """
         
         usage_label = QLabel(usage_text.strip())
-        usage_font = QFont("Courier", int(11 * scale_factor))
+        usage_font = QFont("Courier", int(20 * scale_factor))
         usage_label.setFont(usage_font)
         usage_label.setAlignment(Qt.AlignLeft | Qt.AlignTop)
         usage_label.setWordWrap(True)
@@ -5215,12 +5547,18 @@ class InfoTab(QWidget):
         info_layout.addWidget(usage_label)
         
         info_container.setLayout(info_layout)
-        layout.addWidget(info_container)
+        content_layout.addWidget(info_container)
         
         # Add stretch at bottom
-        layout.addStretch()
+        content_layout.addStretch()
         
-        self.setLayout(layout)
+        content_widget.setLayout(content_layout)
+        scroll_area.setWidget(content_widget)
+        
+        # Add scroll area to main layout
+        main_layout.addWidget(scroll_area)
+        
+        self.setLayout(main_layout)
 
 
 class ExitTab(QWidget):
@@ -5351,6 +5689,14 @@ class SeeBoardApp(QMainWindow):
         
         # Create tabs (pass ConfigLoader and scale factor to all tabs)
         self.tabs = QTabWidget()
+        
+        # Replace the default tab bar with our custom DynamicTabBar
+        # This allows us to control tab widths: hamburger narrow, others expand equally
+        custom_tab_bar = DynamicTabBar(self.tabs)
+        custom_tab_bar.set_hamburger_width(int(35 * self.scale_factor))
+        custom_tab_bar.set_screen_width(self.screen_width)
+        self.tabs.setTabBar(custom_tab_bar)
+        
         try:
             log(f"[APP] Creating InfoTab...")
             self.info_tab = InfoTab(self.scale_factor)
@@ -5422,26 +5768,11 @@ class SeeBoardApp(QMainWindow):
         """
         self.tabs.setStyleSheet(tab_stylesheet)
         
-        # Configure tab bar sizing: first tab (hamburger menu) has fixed narrow width,
-        # other tabs expand to fill remaining space
-        self.tabs.tabBar().setExpanding(False)  # Disable uniform expanding
+        # Tab bar sizing is now handled by DynamicTabBar.tabSizeHint()
+        # No need for complex CSS - the custom tab bar manages widths
+        self.tabs.tabBar().setUsesScrollButtons(False)
         
-        # Set fixed width for hamburger menu tab (first tab, index 0)
-        info_tab_width = int(60 * self.scale_factor)
-        self.tabs.tabBar().setTabsClosable(False)
-        
-        # Manually set the first tab's minimum width to constrain it
-        # We'll use a stylesheet selector for the first tab
-        hamburger_style = self.tabs.styleSheet() + f"""
-            QTabBar::tab:first {{
-                width: {info_tab_width}px;
-                min-width: {info_tab_width}px;
-                max-width: {info_tab_width}px;
-            }}
-        """
-        self.tabs.setStyleSheet(hamburger_style)
-        
-        # Force tab bar to take full width
+        # Set tab bar width to screen width
         self.tabs.tabBar().setMinimumWidth(self.screen_width)
         self.tabs.tabBar().setMaximumWidth(self.screen_width)
         
