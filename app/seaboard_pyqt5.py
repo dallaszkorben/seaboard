@@ -703,6 +703,13 @@ class MapCanvas(QGraphicsView):
         self._last_pan_pos = None
         self._scene_position = None
         
+        # Pan offset for smooth panning effect
+        # These are used to shift the crop window when user pans the map
+        # pan_offset_x > 0: show pixels to the right (map appears to shift left)
+        # pan_offset_y > 0: show pixels below (map appears to shift up)
+        self.pan_offset_x = 0
+        self.pan_offset_y = 0
+        
         # Pinch-to-zoom tracking
         self._pinch_start_distance = 0
         
