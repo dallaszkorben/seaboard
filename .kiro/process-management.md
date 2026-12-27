@@ -94,3 +94,46 @@ ps aux | grep $APP_PID | grep -v grep || echo "✓ Killed"
 - **File:** `/home/akoel/Projects/boat/general/Code/Seaboard/.kiro/process-management.md`
 - **Issue Date:** 2024-12-27
 - **Context:** Tab extraction testing phase
+
+---
+
+# Raspberry Pi Connection & Deployment
+
+## RP SSH Configuration
+
+**CORRECT RP IP:** `192.168.0.210`
+**SSH User:** `pi`
+**SSH Config Alias:** `rpi` (in ~/.ssh/config)
+
+### SSH Connection
+```bash
+# Method 1: Direct IP
+ssh pi@192.168.0.210
+
+# Method 2: Using alias (after updating ~/.ssh/config with correct IP)
+ssh rpi
+```
+
+### RP Seaboard Location
+```
+Path: /home/pi/Projects/seaboard
+```
+
+### Pull Latest Changes
+```bash
+ssh pi@192.168.0.210 "cd /home/pi/Projects/seaboard && git pull origin master"
+```
+
+## Important Notes
+
+**❌ DO NOT USE:**
+- `192.168.0.207` - This is a stale/outdated IP address in the SSH config
+- `~/seaboard` - RP uses `/home/pi/Projects/seaboard`
+
+**✅ ALWAYS USE:**
+- `192.168.0.210` - The correct, current IP for the Raspberry Pi
+- `/home/pi/Projects/seaboard` - The actual location of the project on RP
+
+## Why This Matters
+
+The SSH config file had outdated information. Always verify IP addresses with the actual user/team before attempting connections. Using wrong IPs wastes time and causes confusion.
