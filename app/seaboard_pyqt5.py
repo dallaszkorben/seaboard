@@ -1074,20 +1074,8 @@ class MapCanvas(QGraphicsView):
         - Margin = 100px: Enough for smooth interaction without excessive tile loading
         - Query optimization: Single JOIN query for all visible paths (was N+1)
         """
-        import time
-        import os
-        
-        # Debug logging
-        _zoom_log = os.path.join(_seaboard_dir, 'zoom_debug.log')
-        with open(_zoom_log, 'a') as f:
-            f.write(f"[{time.time():.3f}] render_map() called, _is_zooming={self._is_zooming}\n")
-            f.flush()
-        
         # Skip if already rendering to prevent race conditions
         if self._is_zooming:
-            with open(_zoom_log, 'a') as f:
-                f.write(f"[{time.time():.3f}] render_map() SKIPPED (already rendering)\n")
-                f.flush()
             return
         
         self._is_zooming = True
@@ -3697,11 +3685,6 @@ class CamTab(QWidget):
                 is_stale = _is_stale(_streams[url], timeout_seconds=grace_period)
                 log_msg += f"  [{url.split('/')[-1]}] frame={has_frame}, stale={is_stale}\n"
             
-            # Debug logging
-            _display_log = os.path.join(_seaboard_dir, 'seaboard_display.log')
-            with open(_display_log, 'a') as f:
-                f.write(log_msg)
-                f.flush()
             if not urls:
                 self.cam_label.setText("Searching for cameras...")
                 return
