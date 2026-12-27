@@ -1,55 +1,28 @@
+# -*- coding: utf-8 -*-
 """
-MAP TAB - Interactive marine chart with GPS tracking and recording
+MAP TAB - Interactive marine navigation chart
 
 PURPOSE:
 --------
 This module contains the MapTab class which displays an interactive map
-centered on the current GPS position. It allows you to view recorded 
-navigation paths, track the boat in real-time, and manage the map view.
-
-IMPORT NOTE:
------------
-MapTab uses shared utilities from tabs.utils for consistent UI styling.
-MapTab also depends on MapCanvas, ClickableLabel, and other classes
-that are still in the main seaboard_pyqt5.py file.
+centered on GPS position, with support for recorded navigation paths and
+real-time GPS tracking.
 """
 
 from PyQt5.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLabel
+    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QGridLayout,
+    QGraphicsView, QGraphicsScene, QGraphicsPixmapItem, QTabBar
 )
-from PyQt5.QtCore import Qt, QEvent, QTimer
-from PyQt5.QtGui import QFont
+from PyQt5.QtCore import Qt, pyqtSignal, QObject, QThread, QTimer, QRectF, QPoint, QPointF, QEvent, QSize
+from PyQt5.QtGui import QFont, QColor, QImage, QPixmap, QPen, QPalette
+
+from PIL import Image, ImageDraw
+import io
 from pathlib import Path
-import sys
-import os
 
-# PURPOSE: Import classes used by MapTab
-# WHY: MapTab depends on MapCanvas for rendering and ClickableLabel for mode toggle
-# WHEN: During MapTab initialization
-# SERVES: Provides dependencies for map display and interaction
-# 
-# TECHNICAL NOTE:
-# MapCanvas and ClickableLabel are still in seaboard_pyqt5.py because they have
-# complex dependencies and are used by multiple components. Rather than extracting
-# them separately, we import them at runtime from the main module when needed.
-# This creates a temporary import loop that is resolved by lazy importing within
-# the __init__ method.
-
-
-def _get_map_dependencies():
-    """
-    PURPOSE: Get MapCanvas and ClickableLabel classes from main app module
-    
-    WHY: These classes can't be extracted yet due to complex dependencies
-    WHEN: Called at the start of MapTab.__init__()
-    SERVES: Allows MapTab to access classes from seaboard_pyqt5.py
-    
-    TECHNICAL: This lazy import pattern avoids circular import issues by
-    delaying the import until after the main module is fully initialized.
-    """
-    import seaboard_pyqt5
-    return seaboard_pyqt5.MapCanvas, seaboard_pyqt5.ClickableLabel
-
+import gps_core
+import map_generator
+from map_renderer import MapRenderer, MapCache
 
 class MapTab(QWidget):
     """MAP NAVIGATION TAB - Interactive marine chart with GPS tracking and recording
@@ -108,16 +81,6 @@ class MapTab(QWidget):
         self.config = config
         self.scale_factor = scale_factor
         
-        # PURPOSE: Get MapCanvas and ClickableLabel classes from main app
-        # WHY: These are still in seaboard_pyqt5.py and loaded at runtime
-        # WHEN: During MapTab initialization
-        # SERVES: Allows MapTab to access required UI components
-        MapCanvas, ClickableLabel = _get_map_dependencies()
-        
-        # Store reference to these classes for use in this method
-        self._MapCanvas = MapCanvas
-        self._ClickableLabel = ClickableLabel
-        
         # Current GPS position
         self.current_lat = 56.1612
         self.current_lon = 15.5869
@@ -145,25 +108,8 @@ class MapTab(QWidget):
             self.recorder = None
         
         # Find MBTiles
-        # PURPOSE: Locate MBTiles file for map rendering
-        # WHY: Map tiles are stored offline in .mbtiles format
-        # WHEN: During MapTab initialization
-        # SERVES: Provides path to tile database for MapCanvas
-        # 
-        # NOTE: Seaboard directory structure:
-        # Seaboard/
-        #   ├── mbtiles/          ← Map tiles here
-        #   └── app/
-        #       └── tabs/
-        #           └── map_tab.py  ← __file__ is here
-        # 
-        # So from __file__ in tabs/map_tab.py:
-        # __file__.parent = tabs/
-        # __file__.parent.parent = app/
-        # __file__.parent.parent.parent = Seaboard/
-        mbtiles_dir = Path(__file__).parent.parent.parent / "mbtiles"
+        mbtiles_dir = Path(__file__).parent.parent / "mbtiles"
         if not mbtiles_dir.exists():
-            # Fallback: check alternative location
             mbtiles_dir = Path.home() / "Projects/seaboard/mbtiles"
         
         mbtiles_files = list(mbtiles_dir.glob("*.mbtiles"))
@@ -171,7 +117,6 @@ class MapTab(QWidget):
             mbtiles_path = str(mbtiles_files[0])
         else:
             mbtiles_path = None
-            print(f"[MAP_TAB] WARNING: MBTiles not found at {mbtiles_dir}")
         
         # Create UI
         main_layout = QVBoxLayout()
@@ -180,7 +125,7 @@ class MapTab(QWidget):
         
         # Map canvas (QGraphicsView with touch support)
         if mbtiles_path:
-            self.canvas = self._MapCanvas(mbtiles_path, config=self.config)
+            self.canvas = MapCanvas(mbtiles_path, config=self.config)
             self.canvas.parent_map_tab = self  # Reference back to MapTab for recording state
             main_layout.addWidget(self.canvas, 1)
             
@@ -263,7 +208,7 @@ class MapTab(QWidget):
         # Create mode label as overlay on the map (clickable for toggling mode)
         # This combines display + control in one element to save vertical space
         if mbtiles_path:
-            self.status_label = self._ClickableLabel(f"Mode: {self.map_mode}")
+            self.status_label = ClickableLabel(f"Mode: {self.map_mode}")
             self.status_label.clicked.connect(self.toggle_map_mode)
             self.status_label.setStyleSheet(
                 "background-color: rgba(0, 0, 0, 200); "
