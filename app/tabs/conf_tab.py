@@ -35,7 +35,7 @@ from PyQt5.QtGui import QFont
 # WHY: ConfTab needs camera discovery to populate camera list
 # WHEN: During ConfTab initialization
 # SERVES: Provides backend functionality to configuration UI
-from .. import cam_discovery
+import cam_discovery
 
 from .utils import SLIDER_STYLESHEET, _get_slider_multiplier, CollapsibleSection
 

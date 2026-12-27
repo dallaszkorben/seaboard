@@ -1,8 +1,8 @@
 #!/bin/bash
 # seaBoard PyQt5 - GUI Application Launcher
 
-SEABOARD_DIR="/home/pi/Projects/seaboard"
-cd "$SEABOARD_DIR" || exit 1
+#SEABOARD_DIR="/home/pi/Projects/seaboard"
+#cd "$SEABOARD_DIR" || exit 1
 
 # Activate virtual environment if it exists
 if [ -f venv/bin/activate ]; then

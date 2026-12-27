@@ -31,7 +31,8 @@ from PyQt5.QtGui import QFont, QPixmap, QImage
 # WHY: CamTab needs to stream video frames and discover available cameras
 # WHEN: During CamTab initialization
 # SERVES: Provides camera functionality to the UI
-from .. import cam_discovery
+import cam_discovery
+from camera_manager import start_new_cameras, stop_all_cameras, pause_all_cameras, resume_all_cameras, _streams, _is_stale
 
 class CamTab(QWidget):
     """CAMERA TAB - Live video feed from connected camera device
