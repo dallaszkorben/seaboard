@@ -56,6 +56,7 @@ from PIL import Image, ImageDraw
 import gps_core
 import cam_discovery
 import map_generator
+from map_generator import WebMercator
 import route_recorder as route_recorder_module
 from route_database import PathDatabase
 from route_recorder import RouteRecorder
