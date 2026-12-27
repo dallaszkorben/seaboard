@@ -15,7 +15,11 @@ import math
 import tempfile
 
 # Setup logging to file immediately
-LOG_FILE = '/tmp/seaboard_debug.log'
+# Create .seaboard directory if it doesn't exist
+_seaboard_dir = os.path.expanduser('~/.seaboard')
+os.makedirs(_seaboard_dir, exist_ok=True)
+LOG_FILE = os.path.join(_seaboard_dir, 'seaboard_debug.log')
+
 def log(msg):
     timestamp = datetime.now().strftime('%H:%M:%S.%f')[:-3]
     log_msg = f"[{timestamp}] {msg}\n"
@@ -1073,12 +1077,13 @@ class MapCanvas(QGraphicsView):
         import os
         
         # Debug logging
-        with open('/tmp/zoom_debug.log', 'a') as f:
+        _zoom_log = os.path.join(_seaboard_dir, 'zoom_debug.log')
+        with open(_zoom_log, 'a') as f:
             f.write(f"[{time.time():.3f}] render_map() called, _is_zooming={self._is_zooming}\n")
         
         # Skip if already rendering to prevent race conditions
         if self._is_zooming:
-            with open('/tmp/zoom_debug.log', 'a') as f:
+            with open(_zoom_log, 'a') as f:
                 f.write(f"[{time.time():.3f}] render_map() SKIPPED (already rendering)\n")
             return
         
@@ -3690,7 +3695,8 @@ class CamTab(QWidget):
                 log_msg += f"  [{url.split('/')[-1]}] frame={has_frame}, stale={is_stale}\n"
             
             # Debug logging
-            with open('/tmp/seaboard_display.log', 'a') as f:
+            _display_log = os.path.join(_seaboard_dir, 'seaboard_display.log')
+            with open(_display_log, 'a') as f:
                 f.write(log_msg)
             if not urls:
                 self.cam_label.setText("Searching for cameras...")
