@@ -23,10 +23,11 @@ LOG_FILE = os.path.join(_seaboard_dir, 'seaboard_debug.log')
 def log(msg):
     timestamp = datetime.now().strftime('%H:%M:%S.%f')[:-3]
     log_msg = f"[{timestamp}] {msg}\n"
-    print(log_msg.strip())  # Also to stdout
+    print(log_msg.strip(), flush=True)  # Also to stdout
     try:
         with open(LOG_FILE, 'a') as f:
             f.write(log_msg)
+            f.flush()  # Ensure immediate write
     except:
         pass
 
@@ -1080,11 +1081,13 @@ class MapCanvas(QGraphicsView):
         _zoom_log = os.path.join(_seaboard_dir, 'zoom_debug.log')
         with open(_zoom_log, 'a') as f:
             f.write(f"[{time.time():.3f}] render_map() called, _is_zooming={self._is_zooming}\n")
+            f.flush()
         
         # Skip if already rendering to prevent race conditions
         if self._is_zooming:
             with open(_zoom_log, 'a') as f:
                 f.write(f"[{time.time():.3f}] render_map() SKIPPED (already rendering)\n")
+                f.flush()
             return
         
         self._is_zooming = True
@@ -3698,6 +3701,7 @@ class CamTab(QWidget):
             _display_log = os.path.join(_seaboard_dir, 'seaboard_display.log')
             with open(_display_log, 'a') as f:
                 f.write(log_msg)
+                f.flush()
             if not urls:
                 self.cam_label.setText("Searching for cameras...")
                 return
