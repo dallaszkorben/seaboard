@@ -27,6 +27,9 @@ from PyQt5.QtWidgets import (
 from PyQt5.QtCore import Qt, pyqtSignal, QObject, QThread, QTimer
 from PyQt5.QtGui import QFont, QPixmap, QImage
 
+import time
+import math
+
 # PURPOSE: Import backend modules for camera streaming and discovery
 # WHY: CamTab needs to stream video frames and discover available cameras
 # WHEN: During CamTab initialization
