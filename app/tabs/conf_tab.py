@@ -1,0 +1,1368 @@
+"""
+CONFIGURATION TAB - System settings and application preferences
+
+PURPOSE:
+--------
+This module contains the ConfTab class which allows users to configure
+application behavior, GPS settings, camera parameters, map display options,
+and route recording preferences. All settings are automatically saved to
+~/.seaboard/seaboard.cfg
+
+WHAT THIS SERVES:
+-----------------
+- Provides UI for all application configuration options
+- Saves/loads configuration from INI-style config file
+- Groups related settings into collapsible sections
+- Allows users to customize GPS, camera, map, and recording behavior
+
+IMPORT NOTE:
+-----------
+This module imports from tabs.utils for shared components:
+- SLIDER_STYLESHEET: Consistent slider styling
+- _get_slider_multiplier(): Smooth slider dragging
+- CollapsibleSection: Reusable collapsible section widget
+"""
+
+from PyQt5.QtWidgets import (
+    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QCheckBox,
+    QSlider, QComboBox, QScrollArea, QFrame, QGroupBox, QGridLayout,
+    QSpinBox, QSizePolicy
+)
+from PyQt5.QtCore import Qt
+from PyQt5.QtGui import QFont
+
+# PURPOSE: Import backend modules used by ConfTab
+# WHY: ConfTab needs camera discovery to populate camera list
+# WHEN: During ConfTab initialization
+# SERVES: Provides backend functionality to configuration UI
+from .. import cam_discovery
+
+from .utils import SLIDER_STYLESHEET, _get_slider_multiplier, CollapsibleSection
+
+
+class ConfTab(QWidget):
+    """CONFIGURATION TAB - System settings and application preferences
+    
+    PURPOSE:
+    --------
+    This tab allows you to configure application behavior, GPS settings, camera
+    parameters, map display options, and route recording preferences. All settings
+    are automatically saved to ~/.seaboard/see_board.cfg
+    
+    CONFIGURATION SECTIONS:
+    -----------------------
+    
+    GPS SETTINGS:
+      • GPS Device: Serial port for GPS receiver (/dev/ttyUSB0, /dev/ttyACM0, etc.)
+      • Baud Rate: Serial communication speed (4800, 9600, 38400 bps)
+      • Update Rate: How often GPS position updates (default 500ms)
+      • Coordinate Format: Decimal degrees, DMS, or other formats
+      • Auto-Connect: Automatically connect to GPS on startup
+    
+    CAMERA SETTINGS:
+      • Camera Device: Select camera if multiple available
+      • Resolution: Video resolution (640x480, 1280x720, 1920x1080)
+      • Frame Rate: FPS (15, 30, 60)
+      • Brightness: Adjust video brightness (-100 to +100)
+      • Contrast: Adjust video contrast (-100 to +100)
+      • Recording Codec: H264, H265, MJPEG
+      • Recording Path: Where to save video files
+    
+    MAP SETTINGS:
+      • Map Source: OpenStreetMap, satellite, terrain
+      • Zoom Levels: Available zoom range (5-20)
+      • Auto-Center on GPS: Enable/disable FOLLOW mode
+      • Tile Cache: Store map tiles locally for offline use
+      • Cache Size: Maximum cache size in MB
+    
+    ROUTE RECORDING:
+      • Recording Path Color: Default color for new recordings
+      • Point Interval: Distance/time between recorded GPS points
+      • Auto-Record: Start recording on application launch
+      • Database: Local SQLite database location
+      • Export Format: GPX, CSV, or KML
+    
+    UI PREFERENCES:
+      • Theme: Light, Dark, or System
+      • Font Size: Adjust interface text size
+      • Full Screen: Start in full-screen mode
+      • Touchscreen: Enable/disable touchscreen gestures
+    
+    AUTO-SAVE BEHAVIOR:
+    -------------------
+    • Settings saved automatically when changed
+    • No manual "Save" button needed
+    • Config file: ~/.seaboard/see_board.cfg
+    • Format: INI-style text configuration
+    
+    ADVANCED OPTIONS:
+    ------------------
+    • Database Optimization: Rebuild route database index
+    • Cache Clear: Remove cached map tiles
+    • Logs: View application debug logs
+    • Factory Reset: Restore default configuration
+    """
+    
+    def __init__(self, config, main_window=None, scale_factor=1.0):
+        super().__init__()
+        self.config = config
+        self.main_window = main_window
+        self.scale_factor = scale_factor
+        self.camera_section = None  # Will be set during initUI
+        self.initUI()
+    
+    def initUI(self):
+        # Common color button stylesheet template
+        def get_button_stylesheet(bg_color_hex, text_color, is_selected):
+            return f"""
+                QPushButton {{
+                    background-color: {bg_color_hex};
+                    color: {text_color};
+                    font-size: 10px;
+                    font-weight: bold;
+                    padding: 8px 12px;
+                    border: {'4px solid #007AFF' if is_selected else '2px solid #ddd'};
+                    border-radius: 6px;
+                    min-width: 50px;
+                }}
+                QPushButton:hover {{
+                    border: 3px solid #007AFF;
+                    background-color: {bg_color_hex};
+                }}
+                QPushButton:pressed {{
+                    border: 4px solid #0051d5;
+                }}
+            """
+        
+        layout = QVBoxLayout()
+        
+        # Create scrollable area
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setStyleSheet("""
+            QScrollArea {
+                background-color: #f5f5f5;
+                border: none;
+            }
+            QScrollBar:vertical {
+                border: none;
+                background-color: #f5f5f5;
+                width: 20px;
+                margin: 0px;
+            }
+            QScrollBar::handle:vertical {
+                background-color: #007AFF;
+                border: 1px solid #0051d5;
+                border-radius: 8px;
+                min-height: 30px;
+                margin: 3px 2px;
+            }
+            QScrollBar::handle:vertical:hover {
+                background-color: #0051d5;
+                border: 1px solid #003d9e;
+            }
+            QScrollBar::handle:vertical:pressed {
+                background-color: #003d9e;
+                border: 1px solid #002570;
+            }
+            QScrollBar::up-arrow:vertical {
+                border: none;
+                background: none;
+            }
+            QScrollBar::down-arrow:vertical {
+                border: none;
+                background: none;
+            }
+            QScrollBar::add-line:vertical {
+                border: none;
+                background: none;
+                height: 0px;
+            }
+            QScrollBar::sub-line:vertical {
+                border: none;
+                background: none;
+                height: 0px;
+            }
+        """)
+        scroll_widget = QWidget()
+        scroll_widget.setStyleSheet("background-color: #f5f5f5;")
+        scroll_layout = QVBoxLayout()
+        scroll_layout.setSpacing(15)
+        scroll_layout.setContentsMargins(10, 10, 10, 10)
+        
+        # ─── GPS SECTION (COLLAPSIBLE) ───
+        gps_section = CollapsibleSection("GPS")
+        
+        dms_layout = QHBoxLayout()
+        dms_label = QLabel("Show DMS Decimals:")
+        dms_label.setStyleSheet("font-size: 12px; color: #333; border: none;")
+        dms_layout.addWidget(dms_label)
+        self.dms_checkbox = QCheckBox()
+        self.dms_checkbox.setChecked(
+            self.config.get_bool('gps', 'show_dms_decimals', default=False))
+        self.dms_checkbox.stateChanged.connect(self.save_config)
+        self.dms_checkbox.setStyleSheet("""
+            QCheckBox {
+                min-height: 20px;
+                border: none;
+                outline: none;
+            }
+            QCheckBox::indicator {
+                border: none;
+                outline: none;
+                width: 18px;
+                height: 18px;
+            }
+            QCheckBox::indicator:unchecked {
+                background-color: #ffffff;
+                border: 1px solid #cccccc;
+            }
+            QCheckBox::indicator:checked {
+                background-color: #007AFF;
+                border: 1px solid #007AFF;
+            }
+        """)
+        dms_layout.addWidget(self.dms_checkbox)
+        dms_layout.addStretch()
+        gps_section.add_layout(dms_layout)
+        
+        scroll_layout.addWidget(gps_section)
+        scroll_layout.addSpacing(10)
+        
+        # ─── COORDINATES SETTINGS (inside GPS section) ───
+        coord_box, coord_layout = self._create_bordered_section("Coordinates")
+        
+        # Font size
+        font_layout = QHBoxLayout()
+        font_label = QLabel("Font Size:")
+        font_label.setStyleSheet("font-size: 12px; color: #333; min-width: 80px; border: none;")
+        font_layout.addWidget(font_label)
+        
+        self.font_size_slider = QSlider(Qt.Horizontal)
+        self.font_size_slider.setMinimum(60 * _get_slider_multiplier(60, 120))
+        self.font_size_slider.setMaximum(120 * _get_slider_multiplier(60, 120))
+        self.font_size_slider.setTickPosition(QSlider.NoTicks)
+        self.font_size_slider.setStyleSheet(SLIDER_STYLESHEET)
+        font_size = self.config.get_int('gps', 'coord_font_size', default=65)
+        self.font_size_slider.setValue(font_size * _get_slider_multiplier(60, 120))
+        
+        self.font_size_slider.valueChanged.connect(self.save_config)
+        font_layout.addWidget(self.font_size_slider)
+        
+        self.font_size_value = QLabel(str(self.font_size_slider.value() // _get_slider_multiplier(60, 120)))
+        self.font_size_value.setStyleSheet("font-size: 12px; color: #007AFF; font-weight: bold; min-width: 45px; text-align: right; border: none;")
+        self.font_size_value.setAlignment(Qt.AlignRight)
+        self.font_size_slider.valueChanged.connect(lambda v: self.font_size_value.setText(str(v // _get_slider_multiplier(60, 120))))
+        font_layout.addWidget(self.font_size_value)
+        coord_layout.addLayout(font_layout)
+        
+        # Color
+        color_layout = QHBoxLayout()
+        color_label = QLabel("Color:")
+        color_label.setStyleSheet("font-size: 12px; color: #333; min-width: 80px; border: none;")
+        color_layout.addWidget(color_label)
+        
+        saved_coord_color = self.config.get_str('gps', 'coord_color', default='lime')
+        self.coord_color_buttons = {}
+        colors = {
+            'yellow': '#FFFF00',
+            'white': '#FFFFFF',
+            'cyan': '#00FFFF',
+            'lime': '#00FF00',
+            'red': '#FF0000',
+            'orange': '#FFA500',
+        }
+        
+        for color_name, color_hex in colors.items():
+            btn = QPushButton(color_name.upper())
+            text_color = '#000000' if color_name in ['yellow', 'white', 'cyan', 'lime'] else '#FFFFFF'
+            is_selected = saved_coord_color == color_name
+            btn.setStyleSheet(get_button_stylesheet(color_hex, text_color, is_selected))
+            btn.clicked.connect(lambda checked, c=color_name: self.set_coord_color(c))
+            self.coord_color_buttons[color_name] = btn
+            color_layout.addWidget(btn)
+        
+        self.selected_coord_color = saved_coord_color
+        color_layout.addStretch()
+        coord_layout.addLayout(color_layout)
+        
+        # Coordinates box will be added to GPS section later
+        
+        # ─── METADATA SETTINGS (inside GPS section) ───
+        meta_box, meta_layout = self._create_bordered_section("Metadata")
+        
+        # Font size
+        meta_font_layout = QHBoxLayout()
+        meta_font_label = QLabel("Font Size:")
+        meta_font_label.setStyleSheet("font-size: 12px; color: #333; min-width: 80px; border: none;")
+        meta_font_layout.addWidget(meta_font_label)
+        
+        self.meta_font_size_slider = QSlider(Qt.Horizontal)
+        self.meta_font_size_slider.setMinimum(8 * _get_slider_multiplier(8, 48))
+        self.meta_font_size_slider.setMaximum(48 * _get_slider_multiplier(8, 48))
+        self.meta_font_size_slider.setTickPosition(QSlider.NoTicks)
+        self.meta_font_size_slider.setStyleSheet(SLIDER_STYLESHEET)
+        self.meta_font_size_slider._multiplier = _get_slider_multiplier(8, 48)
+        try:
+            meta_font_size = self.config.get_int('gps', 'meta_font_size', default=12)
+            self.meta_font_size_slider.setValue(meta_font_size * _get_slider_multiplier(8, 48))
+        except:
+            self.meta_font_size_slider.setValue(12 * _get_slider_multiplier(8, 48))
+        
+        self.meta_font_size_slider.valueChanged.connect(self.save_config)
+        meta_font_layout.addWidget(self.meta_font_size_slider)
+        
+        self.meta_font_size_value = QLabel(str(self.meta_font_size_slider.value() // _get_slider_multiplier(8, 48)))
+        self.meta_font_size_value.setStyleSheet("font-size: 12px; color: #007AFF; font-weight: bold; min-width: 45px; text-align: right; border: none;")
+        self.meta_font_size_value.setAlignment(Qt.AlignRight)
+        self.meta_font_size_slider.valueChanged.connect(lambda v: self.meta_font_size_value.setText(str(v // _get_slider_multiplier(8, 48))))
+        meta_font_layout.addWidget(self.meta_font_size_value)
+        meta_layout.addLayout(meta_font_layout)
+        
+        # Color
+        meta_color_layout = QHBoxLayout()
+        meta_color_label = QLabel("Color:")
+        meta_color_label.setStyleSheet("font-size: 12px; color: #333; min-width: 80px; border: none;")
+        meta_color_layout.addWidget(meta_color_label)
+        
+        saved_meta_color = self.config.get_str('gps', 'meta_color', default='white')
+        self.meta_color_buttons = {}
+        
+        for color_name, color_hex in colors.items():
+            btn = QPushButton(color_name.upper())
+            text_color = '#000000' if color_name in ['yellow', 'white', 'cyan', 'lime'] else '#FFFFFF'
+            is_selected = saved_meta_color == color_name
+            btn.setStyleSheet(get_button_stylesheet(color_hex, text_color, is_selected))
+            btn.clicked.connect(lambda checked, c=color_name: self.set_meta_color(c))
+            self.meta_color_buttons[color_name] = btn
+            meta_color_layout.addWidget(btn)
+        
+        self.selected_meta_color = saved_meta_color
+        meta_color_layout.addStretch()
+        meta_layout.addLayout(meta_color_layout)
+        
+        # Metadata box will be added to GPS section later
+        
+        # ─── BACKGROUND SETTINGS (inside GPS section) ───
+        bg_box, bg_layout = self._create_bordered_section("Background")
+        
+        # Background color selection
+        bg_color_layout = QHBoxLayout()
+        bg_color_label = QLabel("Color:")
+        bg_color_label.setStyleSheet("font-size: 12px; color: #333; min-width: 80px; border: none;")
+        bg_color_layout.addWidget(bg_color_label)
+        
+        saved_bg_color = self.config.get_str('coords', 'bg_color', default='black')
+        self.bg_color_buttons = {}
+        
+        # HSV color definitions: (Hue, Saturation, Value_max)
+        bg_colors = {
+            'black': (0, 0, 40),      # H irrelevant, S=0, V goes 0-40
+            'blue': (225, 100, 40),   # H=225, S=100, V goes 0-40
+            'green': (114, 100, 40),  # H=114, S=100, V goes 0-40
+            'red': (0, 100, 40),      # H=0, S=100, V goes 0-40
+        }
+        
+        for color_name in ['black', 'blue', 'green', 'red']:
+            hsv = bg_colors[color_name]
+            # Get RGB for the max value (100 slider) for button display
+            rgb_max = self.hsv_to_rgb(hsv[0], hsv[1], hsv[2])
+            rgb_hex = f"#{rgb_max[0]:02x}{rgb_max[1]:02x}{rgb_max[2]:02x}"
+            
+            btn = QPushButton(color_name.upper())
+            is_selected = saved_bg_color == color_name
+            btn.setStyleSheet(get_button_stylesheet(rgb_hex, '#FFFFFF', is_selected))
+            # Connect button click
+            btn.clicked.connect(lambda checked, c=color_name: self.set_bg_color(c))
+            self.bg_color_buttons[color_name] = btn
+            bg_color_layout.addWidget(btn)
+        
+        self.selected_bg_color = saved_bg_color
+        bg_color_layout.addStretch()
+        bg_layout.addLayout(bg_color_layout)
+        
+        # Background brightness slider
+        bg_slider_layout = QHBoxLayout()
+        bg_label = QLabel("Brightness:")
+        bg_label.setStyleSheet("font-size: 12px; color: #333; min-width: 80px; border: none;")
+        bg_slider_layout.addWidget(bg_label)
+        
+        saved_brightness = self.config.get_int('coords', 'bg_brightness', default=0)
+        self.bg_brightness_slider = QSlider(Qt.Horizontal)
+        self.bg_brightness_slider.setMinimum(0 * _get_slider_multiplier(0, 100))
+        self.bg_brightness_slider.setMaximum(100 * _get_slider_multiplier(0, 100))
+        self.bg_brightness_slider.setTickPosition(QSlider.NoTicks)
+        self.bg_brightness_slider.setStyleSheet(SLIDER_STYLESHEET)
+        self.bg_brightness_slider.setValue(saved_brightness * _get_slider_multiplier(0, 100))
+        self.bg_brightness_slider.valueChanged.connect(self.on_bg_brightness_changed)
+        self.bg_brightness_slider.valueChanged.connect(self.save_config)
+        bg_slider_layout.addWidget(self.bg_brightness_slider)
+        
+        self.bg_brightness_value = QLabel(f"{saved_brightness}")
+        self.bg_brightness_value.setStyleSheet("font-size: 12px; color: #007AFF; font-weight: bold; min-width: 45px; text-align: right; border: none;")
+        self.bg_brightness_value.setAlignment(Qt.AlignRight)
+        self.bg_brightness_slider.valueChanged.connect(lambda v: self.bg_brightness_value.setText(str(v // _get_slider_multiplier(0, 100))))
+        bg_slider_layout.addWidget(self.bg_brightness_value)
+        
+        bg_layout.addLayout(bg_slider_layout)
+        
+        # Add all GPS-related content to the GPS collapsible section
+        gps_section.add_to_layout(coord_box)
+        gps_section.add_to_layout(meta_box)
+        gps_section.add_to_layout(bg_box)
+        
+        scroll_layout.addSpacing(10)
+        
+        # ─── MAP SECTION (COLLAPSIBLE) ───
+        map_section = CollapsibleSection("Map")
+        
+        # Record group box (with 1px border)
+        record_box = QGroupBox("Record")
+        record_box.setStyleSheet("""
+            QGroupBox {
+                border: 1px solid #ddd;
+                border-radius: 4px;
+                margin-top: 10px;
+                padding-top: 10px;
+                font-size: 12px;
+                font-weight: bold;
+                color: #333;
+            }
+            QGroupBox::title {
+                subcontrol-origin: margin;
+                left: 10px;
+                padding: 0px 5px 0px 0px;
+            }
+        """)
+        record_layout = QVBoxLayout()
+        record_layout.setContentsMargins(10, 5, 10, 5)
+        record_layout.setSpacing(5)
+        
+        # Time based sampling
+        time_layout = QHBoxLayout()
+        time_label = QLabel("Time based:")
+        time_label.setStyleSheet("font-size: 12px; color: #333; min-width: 80px; border: none;")
+        time_layout.addWidget(time_label)
+        
+        self.time_buttons = {}
+        times = ["10s", "15s", "20s", "30s"]
+        
+        # Load saved time selection
+        saved_time = self.config.get_str('map', 'time_based_sampling', default='15s')
+        
+        for time_str in times:
+            btn = QPushButton(time_str)
+            is_selected = time_str == saved_time
+            btn.setStyleSheet(get_button_stylesheet("#2196F3", "white", is_selected))
+            btn.setCheckable(True)
+            btn.setChecked(is_selected)
+            btn.clicked.connect(lambda checked, t=time_str: self.on_time_selected(t))
+            self.time_buttons[time_str] = btn
+            time_layout.addWidget(btn)
+        
+        self.selected_time = saved_time
+        
+        time_layout.addStretch()
+        record_layout.addLayout(time_layout)
+        
+        # Color for recording path
+        color_layout = QHBoxLayout()
+        color_label = QLabel("Path color:")
+        color_label.setStyleSheet("font-size: 12px; color: #333; min-width: 80px; border: none;")
+        color_layout.addWidget(color_label)
+        
+        saved_rec_color = self.config.get_str('map', 'recording_color', default='RED')
+        self.rec_color_buttons = {}
+        rec_colors = {
+            'RED': '#FF0000',
+            'BLUE': '#0000FF',
+            'GREEN': '#00FF00',
+            'YELLOW': '#FFFF00',
+            'CYAN': '#00FFFF',
+            'MAGENTA': '#FF00FF',
+            'ORANGE': '#FFA500',
+            'PURPLE': '#800080',
+        }
+        
+        for color_name, color_hex in rec_colors.items():
+            btn = QPushButton()
+            text_color = '#000000' if color_name in ['YELLOW', 'CYAN'] else '#FFFFFF'
+            is_selected = saved_rec_color == color_name
+            btn.setMinimumWidth(60)
+            btn.setMaximumWidth(60)
+            btn.setFixedHeight(30)
+            # Use narrow stylesheet without min/max width constraints
+            stylesheet = f"""
+                QPushButton {{
+                    background-color: {color_hex};
+                    color: {text_color};
+                    font-size: 10px;
+                    font-weight: bold;
+                    padding: 6px 2px;
+                    border: {'4px solid #007AFF' if is_selected else '2px solid #ddd'};
+                    border-radius: 4px;
+                }}
+                QPushButton:hover {{
+                    border: 3px solid #007AFF;
+                    background-color: {color_hex};
+                }}
+                QPushButton:pressed {{
+                    border: 4px solid #0051d5;
+                }}
+            """
+            btn.setStyleSheet(stylesheet)
+            btn.clicked.connect(lambda checked, c=color_name: self.on_rec_color_selected(c))
+            self.rec_color_buttons[color_name] = btn
+            color_layout.addWidget(btn)
+        
+        self.selected_rec_color = saved_rec_color
+        color_layout.addStretch()
+        record_layout.addLayout(color_layout)
+        
+        # Path width slider
+        path_width_layout = QHBoxLayout()
+        path_width_label = QLabel("Path width:")
+        path_width_label.setStyleSheet("font-size: 12px; color: #333; min-width: 100px; border: none;")
+        path_width_layout.addWidget(path_width_label)
+        
+        self.path_width_slider = QSlider(Qt.Horizontal)
+        # Range 1-8 (7 steps) → multiply by _get_slider_multiplier for ~1000 total steps
+        self.path_width_slider.setMinimum(1 * _get_slider_multiplier(1, 8))
+        self.path_width_slider.setMaximum(8 * _get_slider_multiplier(1, 8))
+        self.path_width_slider.setTickPosition(QSlider.NoTicks)
+        self.path_width_slider.setStyleSheet(SLIDER_STYLESHEET)
+        path_width = self.config.get_int('map', 'path_width', default=1)
+        self.path_width_slider.setValue(path_width * _get_slider_multiplier(1, 8))
+        
+        self.path_width_slider.valueChanged.connect(self.save_config)
+        path_width_layout.addWidget(self.path_width_slider)
+        
+        self.path_width_value = QLabel(str(self.path_width_slider.value() // _get_slider_multiplier(1, 8)) + " px")
+        self.path_width_value.setStyleSheet("font-size: 12px; color: #007AFF; font-weight: bold; min-width: 45px; text-align: right; border: none;")
+        self.path_width_value.setAlignment(Qt.AlignRight)
+        # Update label when slider changes - show value with "px" suffix
+        def update_path_width_label(v):
+            multiplier = _get_slider_multiplier(1, 8)
+            value = v // multiplier
+            self.path_width_value.setText(f"{value} px")
+        self.path_width_slider.valueChanged.connect(update_path_width_label)
+        path_width_layout.addWidget(self.path_width_value)
+        record_layout.addLayout(path_width_layout)
+        
+        # Position radius slider
+        radius_layout = QHBoxLayout()
+        radius_label = QLabel("Position radius:")
+        radius_label.setStyleSheet("font-size: 12px; color: #333; min-width: 100px; border: none;")
+        radius_layout.addWidget(radius_label)
+        
+        self.position_radius_slider = QSlider(Qt.Horizontal)
+        # Range 1-10 (9 steps) → multiply by _get_slider_multiplier for ~1000 total steps
+        self.position_radius_slider.setMinimum(1 * _get_slider_multiplier(1, 10))
+        self.position_radius_slider.setMaximum(10 * _get_slider_multiplier(1, 10))
+        self.position_radius_slider.setTickPosition(QSlider.NoTicks)
+        self.position_radius_slider.setStyleSheet(SLIDER_STYLESHEET)
+        position_radius = self.config.get_int('map', 'position_radius', default=2)
+        self.position_radius_slider.setValue(position_radius * _get_slider_multiplier(1, 10))
+        
+        self.position_radius_slider.valueChanged.connect(self.save_config)
+        radius_layout.addWidget(self.position_radius_slider)
+        
+        self.position_radius_value = QLabel(str(self.position_radius_slider.value() // _get_slider_multiplier(1, 10)) + " px")
+        self.position_radius_value.setStyleSheet("font-size: 12px; color: #007AFF; font-weight: bold; min-width: 45px; text-align: right; border: none;")
+        self.position_radius_value.setAlignment(Qt.AlignRight)
+        # Update label when slider changes - show value with "px" suffix
+        def update_position_radius_label(v):
+            multiplier = _get_slider_multiplier(1, 10)
+            value = v // multiplier
+            self.position_radius_value.setText(f"{value} px")
+        self.position_radius_slider.valueChanged.connect(update_position_radius_label)
+        radius_layout.addWidget(self.position_radius_value)
+        record_layout.addLayout(radius_layout)
+        
+        # Position font size slider
+        pos_font_layout = QHBoxLayout()
+        pos_font_label = QLabel("Position font:")
+        pos_font_label.setStyleSheet("font-size: 12px; color: #333; min-width: 100px; border: none;")
+        pos_font_layout.addWidget(pos_font_label)
+        
+        self.position_font_size_slider = QSlider(Qt.Horizontal)
+        self.position_font_size_slider.setMinimum(6 * _get_slider_multiplier(6, 16))
+        self.position_font_size_slider.setMaximum(16 * _get_slider_multiplier(6, 16))
+        self.position_font_size_slider.setTickPosition(QSlider.NoTicks)
+        self.position_font_size_slider.setStyleSheet(SLIDER_STYLESHEET)
+        position_font_size = self.config.get_int('map', 'position_font_size', default=8)
+        self.position_font_size_slider.setValue(position_font_size * _get_slider_multiplier(6, 16))
+        
+        self.position_font_size_slider.valueChanged.connect(self.save_config)
+        pos_font_layout.addWidget(self.position_font_size_slider)
+        
+        self.position_font_size_value = QLabel(str(self.position_font_size_slider.value() // _get_slider_multiplier(6, 16)) + " pt")
+        self.position_font_size_value.setStyleSheet("font-size: 12px; color: #007AFF; font-weight: bold; min-width: 45px; text-align: right; border: none;")
+        self.position_font_size_value.setAlignment(Qt.AlignRight)
+        # Update label when slider changes - show value with "pt" suffix
+        def update_position_font_size_label(v):
+            multiplier = _get_slider_multiplier(6, 16)
+            value = v // multiplier
+            self.position_font_size_value.setText(f"{value} pt")
+        self.position_font_size_slider.valueChanged.connect(update_position_font_size_label)
+        pos_font_layout.addWidget(self.position_font_size_value)
+        record_layout.addLayout(pos_font_layout)
+        
+        # Pan step size slider (pixels per button click)
+        pan_step_layout = QHBoxLayout()
+        pan_step_label = QLabel("Pan step:")
+        pan_step_label.setStyleSheet("font-size: 12px; color: #333; min-width: 100px; border: none;")
+        pan_step_layout.addWidget(pan_step_label)
+        
+        self.pan_step_pixels_slider = QSlider(Qt.Horizontal)
+        # Range 10-90 pixels (80 steps) → multiply by _get_slider_multiplier for ~1000 total steps
+        self.pan_step_pixels_slider.setMinimum(10 * _get_slider_multiplier(10, 90))
+        self.pan_step_pixels_slider.setMaximum(90 * _get_slider_multiplier(10, 90))
+        self.pan_step_pixels_slider.setTickPosition(QSlider.NoTicks)
+        self.pan_step_pixels_slider.setStyleSheet(SLIDER_STYLESHEET)
+        pan_step_pixels = self.config.get_int('map', 'pan_step_pixels', default=16)
+        self.pan_step_pixels_slider.setValue(pan_step_pixels * _get_slider_multiplier(10, 90))
+        
+        self.pan_step_pixels_slider.valueChanged.connect(self.save_config)
+        pan_step_layout.addWidget(self.pan_step_pixels_slider)
+        
+        self.pan_step_pixels_value = QLabel(str(self.pan_step_pixels_slider.value() // _get_slider_multiplier(10, 90)) + " px")
+        self.pan_step_pixels_value.setStyleSheet("font-size: 12px; color: #007AFF; font-weight: bold; min-width: 45px; text-align: right; border: none;")
+        self.pan_step_pixels_value.setAlignment(Qt.AlignRight)
+        # Update label when slider changes - show value with "px" suffix
+        def update_pan_step_label(v):
+            multiplier = _get_slider_multiplier(10, 90)
+            value = v // multiplier
+            self.pan_step_pixels_value.setText(f"{value} px")
+        self.pan_step_pixels_slider.valueChanged.connect(update_pan_step_label)
+        pan_step_layout.addWidget(self.pan_step_pixels_value)
+        record_layout.addLayout(pan_step_layout)
+        
+        record_box.setLayout(record_layout)
+        map_section.add_to_layout(record_box)
+        scroll_layout.addWidget(map_section)
+        
+        scroll_layout.addSpacing(10)
+        
+        # ─── CAMERA SECTION (COLLAPSIBLE) ───
+        self.camera_section = CollapsibleSection("Camera")
+        camera_section = self.camera_section
+        
+        # ─── GRACE PERIOD SLIDER (AT TOP OF CAMERA SECTION) ───
+        grace_period_layout = QHBoxLayout()
+        grace_label = QLabel("No Signal Grace Period:")
+        grace_label.setStyleSheet("font-size: 12px; color: #333; min-width: 160px; border: none;")
+        grace_period_layout.addWidget(grace_label)
+        
+        saved_grace_period = self.config.get_int('camera_settings', 'grace_period_seconds', default=10)
+        self.grace_period_slider = QSlider(Qt.Horizontal)
+        self.grace_period_slider.setMinimum(1 * _get_slider_multiplier(1, 60))
+        self.grace_period_slider.setMaximum(60 * _get_slider_multiplier(1, 60))
+        self.grace_period_slider.setTickPosition(QSlider.NoTicks)
+        self.grace_period_slider.setStyleSheet(SLIDER_STYLESHEET)
+        self.grace_period_slider.blockSignals(True)
+        self.grace_period_slider.setValue(saved_grace_period * _get_slider_multiplier(1, 60))
+        self.grace_period_slider.blockSignals(False)
+        self.grace_period_slider.valueChanged.connect(self.on_grace_period_changed)
+        self.grace_period_slider.valueChanged.connect(self.on_grace_period_released)
+        grace_period_layout.addWidget(self.grace_period_slider)
+        
+        self.grace_period_value = QLabel(f"{saved_grace_period}s")
+        self.grace_period_value.setStyleSheet("font-size: 12px; color: #007AFF; font-weight: bold; min-width: 45px; text-align: right; border: none;")
+        self.grace_period_value.setAlignment(Qt.AlignRight)
+        self.grace_period_slider.valueChanged.connect(lambda v: self.grace_period_value.setText(f"{v // _get_slider_multiplier(1, 60)}s"))
+        grace_period_layout.addWidget(self.grace_period_value)
+        
+        camera_section.add_layout(grace_period_layout)
+        
+        # Camera Label Font Size
+        font_size_layout = QHBoxLayout()
+        font_size_label = QLabel("Camera Label Font Size:")
+        font_size_label.setStyleSheet("font-size: 12px; color: #333; min-width: 160px; border: none;")
+        font_size_layout.addWidget(font_size_label)
+        
+        saved_label_font_size = self.config.get_int('camera_settings', 'label_font_size', default=16)
+        self.camera_label_font_size_slider = QSlider(Qt.Horizontal)
+        self.camera_label_font_size_slider.setMinimum(8 * _get_slider_multiplier(8, 32))
+        self.camera_label_font_size_slider.setMaximum(32 * _get_slider_multiplier(8, 32))
+        self.camera_label_font_size_slider.setTickPosition(QSlider.NoTicks)
+        self.camera_label_font_size_slider.setStyleSheet(SLIDER_STYLESHEET)
+        self.camera_label_font_size_slider.blockSignals(True)
+        self.camera_label_font_size_slider.setValue(saved_label_font_size * _get_slider_multiplier(8, 32))
+        self.camera_label_font_size_slider.blockSignals(False)
+        self.camera_label_font_size_slider.valueChanged.connect(self.save_config)
+        font_size_layout.addWidget(self.camera_label_font_size_slider)
+        
+        self.camera_label_font_size_value = QLabel(f"{saved_label_font_size}px")
+        self.camera_label_font_size_value.setStyleSheet("font-size: 12px; color: #007AFF; font-weight: bold; min-width: 45px; text-align: right; border: none;")
+        self.camera_label_font_size_value.setAlignment(Qt.AlignRight)
+        self.camera_label_font_size_slider.valueChanged.connect(lambda v: self.camera_label_font_size_value.setText(f"{v // _get_slider_multiplier(8, 32)}px"))
+        font_size_layout.addWidget(self.camera_label_font_size_value)
+        camera_section.add_layout(font_size_layout)
+        
+        # Camera Label Color
+        color_layout = QHBoxLayout()
+        color_label = QLabel("Camera Label Color:")
+        color_label.setStyleSheet("font-size: 12px; color: #333; min-width: 160px; border: none;")
+        color_layout.addWidget(color_label)
+        
+        saved_label_color = self.config.get_str('camera_settings', 'label_color', default='white')
+        self.camera_label_color_buttons = {}
+        colors = {'white': '#FFFFFF', 'yellow': '#FFFF00', 'cyan': '#00FFFF', 'lime': '#00FF00', 'red': '#FF0000'}
+        
+        for color_name, color_hex in colors.items():
+            btn = QPushButton(color_name.capitalize())
+            is_selected = saved_label_color == color_name
+            text_color = '#000000' if color_name in ['white', 'yellow', 'cyan', 'lime'] else '#FFFFFF'
+            btn.setStyleSheet(get_button_stylesheet(color_hex, text_color, is_selected))
+            btn.clicked.connect(lambda checked, c=color_name: self.set_camera_label_color(c))
+            self.camera_label_color_buttons[color_name] = btn
+            color_layout.addWidget(btn)
+        
+        color_layout.addStretch()
+        camera_section.add_layout(color_layout)
+        
+        # Get cameras
+        cameras = cam_discovery.get_cameras()
+        self.camera_combos = {}
+        
+        if cameras:
+            for cam_name in sorted(cameras.keys()):
+                # Camera name header
+                # Remove mDNS suffix for display
+                display_cam_name = cam_name
+                if '._' in display_cam_name:
+                    display_cam_name = display_cam_name.split('._')[0]
+                
+                cam_name_label = QLabel(display_cam_name)
+                cam_name_label.setStyleSheet("""
+                    QLabel {
+                        font-size: 12px;
+                        color: #333;
+                        font-weight: bold;
+                        margin-top: 10px;
+                        border: none;
+                        outline: none;
+                        background: transparent;
+                    }
+                """)
+                camera_section.add_to_layout(cam_name_label)
+                
+                # Rotation buttons layout
+                rotation_layout = QHBoxLayout()
+                rotation_layout.setSpacing(8)
+                
+                rotation_buttons = {}
+                saved_rotation = self.config.get_int('camera_rotations', cam_name, default=0)
+                
+                for angle in [0, 90, 180, 270]:
+                    btn = QPushButton(f"{angle}°")
+                    is_selected = saved_rotation == angle
+                    
+                    btn.setStyleSheet(f"""
+                        QPushButton {{
+                            background-color: {'#007AFF' if is_selected else '#e0e0e0'};
+                            color: {'#FFFFFF' if is_selected else '#333'};
+                            font-size: 11px;
+                            font-weight: bold;
+                            padding: 8px 12px;
+                            border: {'4px solid #007AFF' if is_selected else '2px solid #ddd'};
+                            border-radius: 6px;
+                            min-width: 50px;
+                        }}
+                        QPushButton:hover {{
+                            border: 3px solid #007AFF;
+                        }}
+                        QPushButton:pressed {{
+                            border: 4px solid #0051d5;
+                        }}
+                    """)
+                    
+                    # Factory function to properly capture loop variables
+                    def make_rotation_handler(camera_name, rotation_angle):
+                        return lambda: self.set_camera_rotation(camera_name, rotation_angle)
+                    
+                    btn.clicked.connect(make_rotation_handler(cam_name, angle))
+                    rotation_buttons[angle] = btn
+                    rotation_layout.addWidget(btn)
+                
+                self.camera_combos[cam_name] = rotation_buttons
+                rotation_layout.addStretch()
+                camera_section.add_layout(rotation_layout)
+        # Don't show "No cameras found" - cameras might just be loading
+        
+        scroll_layout.addWidget(camera_section)
+        
+        scroll_layout.addStretch()
+        scroll_widget.setLayout(scroll_layout)
+        scroll.setWidget(scroll_widget)
+        
+        layout.addWidget(scroll)
+        
+        self.setLayout(layout)
+    
+    def _create_section_header(self, text):
+        """Create a section header label with professional styling"""
+        label = QLabel(text)
+        label.setStyleSheet("""
+            font-weight: bold;
+            font-size: 14px;
+            color: white;
+            background-color: #1976D2;
+            padding: 10px 8px;
+            border-radius: 3px;
+            margin-top: 5px;
+        """)
+        label.setMinimumHeight(35)
+        return label
+    
+    def _create_bordered_section(self, title):
+        """Create a QGroupBox with title (no border, no frame)"""
+        group = QGroupBox(title)
+        group.setFlat(True)  # Remove the frame completely
+        group.setStyleSheet("""
+            QGroupBox {
+                border: none;
+                margin-top: 10px;
+                padding-top: 0px;
+                font-size: 12px;
+                font-weight: bold;
+                color: #333;
+            }
+            QGroupBox::title {
+                subcontrol-origin: margin;
+                left: 0px;
+                padding: 0px 0px 0px 0px;
+            }
+        """)
+        
+        layout = QVBoxLayout()
+        layout.setContentsMargins(12, 12, 12, 12)
+        layout.setSpacing(10)
+        
+        group.setLayout(layout)
+        return group, layout
+    
+    def _create_bordered_box(self, title):
+        """Create a bordered box container with title"""
+        container = QWidget()
+        container.setStyleSheet(f"""
+            QWidget {{
+                border: 1px solid #ccc;
+                border-radius: 4px;
+                background-color: #fafafa;
+                margin-top: 15px;
+            }}
+        """)
+        
+        layout = QVBoxLayout()
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        
+        # Title label (positioned at top-left border)
+        title_label = QLabel(f"  {title}  ")
+        title_label.setStyleSheet("""
+            background-color: #f5f5f5;
+            color: #333;
+            font-size: 11px;
+            font-weight: bold;
+            padding: 2px 4px;
+            margin: -8px 10px 0px 10px;
+        """)
+        layout.addWidget(title_label, alignment=Qt.AlignTop)
+        
+        # Content area
+        self._current_box_content = QVBoxLayout()
+        self._current_box_content.setContentsMargins(15, 10, 15, 10)
+        self._current_box_content.setSpacing(12)
+        
+        layout.addLayout(self._current_box_content)
+        container.setLayout(layout)
+        
+        return container, self._current_box_content
+    
+    def hsv_to_rgb(self, h, s, v):
+        """Convert HSV (0-360, 0-100, 0-100) to RGB (0-255, 0-255, 0-255)"""
+        h = h / 60.0
+        s = s / 100.0
+        v = v / 100.0
+        
+        c = v * s
+        x = c * (1 - abs((h % 2) - 1))
+        m = v - c
+        
+        if h < 1:
+            r, g, b = c, x, 0
+        elif h < 2:
+            r, g, b = x, c, 0
+        elif h < 3:
+            r, g, b = 0, c, x
+        elif h < 4:
+            r, g, b = 0, x, c
+        elif h < 5:
+            r, g, b = x, 0, c
+        else:
+            r, g, b = c, 0, x
+        
+        # Clamp to 0-255 range to ensure valid hex conversion
+        r = max(0, min(255, int((r + m) * 255)))
+        g = max(0, min(255, int((g + m) * 255)))
+        b = max(0, min(255, int((b + m) * 255)))
+        
+        return (r, g, b)
+    
+    def on_rec_color_selected(self, color_name):
+        """Handle recording path color selection"""
+        # Stylesheet for color buttons (no min/max width constraints)
+        def get_color_button_stylesheet(bg_color_hex, text_color, is_selected):
+            return f"""
+                QPushButton {{
+                    background-color: {bg_color_hex};
+                    color: {text_color};
+                    font-size: 10px;
+                    font-weight: bold;
+                    padding: 6px 2px;
+                    border: {'4px solid #007AFF' if is_selected else '2px solid #ddd'};
+                    border-radius: 4px;
+                }}
+                QPushButton:hover {{
+                    border: 3px solid #007AFF;
+                    background-color: {bg_color_hex};
+                }}
+                QPushButton:pressed {{
+                    border: 4px solid #0051d5;
+                }}
+            """
+        
+        # Update all color buttons
+        rec_colors = {
+            'RED': '#FF0000', 'BLUE': '#0000FF', 'GREEN': '#00FF00', 'YELLOW': '#FFFF00',
+            'CYAN': '#00FFFF', 'MAGENTA': '#FF00FF', 'ORANGE': '#FFA500', 'PURPLE': '#800080',
+        }
+        
+        for c, btn in self.rec_color_buttons.items():
+            is_selected = (c == color_name)
+            text_color = '#000000' if c in ['YELLOW', 'CYAN'] else '#FFFFFF'
+            btn.setStyleSheet(get_color_button_stylesheet(rec_colors[c], text_color, is_selected))
+        
+        self.selected_rec_color = color_name
+        print(f"[CONF] Selected recording path color: {color_name}")
+        self.save_config()
+    
+    def on_time_selected(self, time_str):
+        """Handle time selection for recording"""
+        # Get the common stylesheet function
+        def get_button_stylesheet(bg_color_hex, text_color, is_selected):
+            return f"""
+                QPushButton {{
+                    background-color: {bg_color_hex};
+                    color: {text_color};
+                    font-size: 10px;
+                    font-weight: bold;
+                    padding: 8px 12px;
+                    border: {'4px solid #007AFF' if is_selected else '2px solid #ddd'};
+                    border-radius: 6px;
+                    min-width: 50px;
+                }}
+                QPushButton:hover {{
+                    border: 3px solid #007AFF;
+                    background-color: {bg_color_hex};
+                }}
+                QPushButton:pressed {{
+                    border: 4px solid #0051d5;
+                }}
+            """
+        
+        # Update all buttons
+        for t, btn in self.time_buttons.items():
+            is_selected = (t == time_str)
+            btn.setChecked(is_selected)
+            btn.setStyleSheet(get_button_stylesheet("#2196F3", "white", is_selected))
+        
+        self.selected_time = time_str
+        print(f"[CONF] Selected time-based sampling: {time_str}")
+        self.save_config()
+    
+    def set_coord_color(self, color_name):
+        """Set coordinate color and update button styling"""
+        self.selected_coord_color = color_name
+        
+        # Update button styling
+        colors = {
+            'yellow': '#FFFF00',
+            'white': '#FFFFFF',
+            'cyan': '#00FFFF',
+            'lime': '#00FF00',
+            'red': '#FF0000',
+            'orange': '#FFA500',
+        }
+        
+        for name, btn in self.coord_color_buttons.items():
+            color_hex = colors[name]
+            text_color = '#000000' if name in ['yellow', 'white', 'cyan', 'lime'] else '#FFFFFF'
+            border = '#000000' if name == color_name else '#ccc'
+            border_width = '3px' if name == color_name else '2px'
+            
+            btn.setStyleSheet(f"""
+                QPushButton {{
+                    background-color: {color_hex};
+                    color: {text_color};
+                    font-size: 11px;
+                    font-weight: bold;
+                    padding: 8px 12px;
+                    border: {border_width} solid {border};
+                    border-radius: 4px;
+                    min-width: 60px;
+                }}
+                QPushButton:pressed {{
+                    border: 3px solid #333;
+                }}
+            """)
+        
+        self.save_config()
+    
+    def set_meta_color(self, color_name):
+        """Set metadata color and update button styling"""
+        self.selected_meta_color = color_name
+        
+        # Update button styling
+        colors = {
+            'yellow': '#FFFF00',
+            'white': '#FFFFFF',
+            'cyan': '#00FFFF',
+            'lime': '#00FF00',
+            'red': '#FF0000',
+            'orange': '#FFA500',
+        }
+        
+        for name, btn in self.meta_color_buttons.items():
+            color_hex = colors[name]
+            text_color = '#000000' if name in ['yellow', 'white', 'cyan', 'lime'] else '#FFFFFF'
+            border = '#000000' if name == color_name else '#ccc'
+            border_width = '3px' if name == color_name else '2px'
+            
+            btn.setStyleSheet(f"""
+                QPushButton {{
+                    background-color: {color_hex};
+                    color: {text_color};
+                    font-size: 11px;
+                    font-weight: bold;
+                    padding: 8px 12px;
+                    border: {border_width} solid {border};
+                    border-radius: 4px;
+                    min-width: 60px;
+                }}
+                QPushButton:pressed {{
+                    border: 3px solid #333;
+                }}
+            """)
+        
+        self.save_config()
+    
+    def set_bg_color(self, color_name):
+        """Set background color and update button styling"""
+        self.selected_bg_color = color_name
+        
+        # Update button styling - highlight selected color
+        bg_colors = {
+            'black': (0, 0, 40),
+            'blue': (225, 100, 40),
+            'green': (114, 100, 40),
+            'red': (0, 100, 40),
+        }
+        
+        for name, btn in self.bg_color_buttons.items():
+            hsv = bg_colors[name]
+            rgb_max = self.hsv_to_rgb(hsv[0], hsv[1], hsv[2])
+            rgb_hex = f"#{rgb_max[0]:02x}{rgb_max[1]:02x}{rgb_max[2]:02x}"
+            border = '#FFFFFF' if name == color_name else '#ccc'
+            border_width = '3px' if name == color_name else '2px'
+            
+            btn.setStyleSheet(f"""
+                QPushButton {{
+                    background-color: {rgb_hex};
+                    color: #FFFFFF;
+                    font-size: 10px;
+                    font-weight: bold;
+                    padding: 8px 15px;
+                    border: {border_width} solid {border};
+                    border-radius: 3px;
+                    min-width: 70px;
+                }}
+                QPushButton:pressed {{
+                    border: 3px solid #FFF;
+                }}
+            """)
+        
+        self.save_config()
+        self.update_coords_background()
+    
+    def on_bg_brightness_changed(self, value):
+        """Handle background brightness slider change - update COORDS tab in real-time"""
+        self.bg_brightness_value.setText(str(value))
+        self.update_coords_background()
+    
+    def on_grace_period_changed(self, value):
+        """Handle grace period slider change - update display value"""
+        self.grace_period_value.setText(f"{value // _get_slider_multiplier(1, 60)}s")
+    
+    def on_grace_period_released(self):
+        """Handle grace period slider release - save to config immediately"""
+        value = self.grace_period_slider.value()
+        self.config.set_value('camera_settings', 'grace_period_seconds', str(value // _get_slider_multiplier(1, 60)))
+    
+    def set_camera_label_color(self, color_name):
+        """Set camera label color and update button styling"""
+        # Update button styling
+        colors = {'white': '#FFFFFF', 'yellow': '#FFFF00', 'cyan': '#00FFFF', 'lime': '#00FF00', 'red': '#FF0000'}
+        
+        for name, btn in self.camera_label_color_buttons.items():
+            color_hex = colors[name]
+            text_color = '#000000' if name in ['white', 'yellow', 'cyan', 'lime'] else '#FFFFFF'
+            border = '#000000' if name == color_name else '#ccc'
+            border_width = '3px' if name == color_name else '2px'
+            
+            btn.setStyleSheet(f"""
+                QPushButton {{
+                    background-color: {color_hex};
+                    color: {text_color};
+                    font-size: 11px;
+                    font-weight: bold;
+                    padding: 6px 10px;
+                    border: {border_width} solid {border};
+                    border-radius: 4px;
+                    min-width: 50px;
+                }}
+            """)
+        
+        self.save_config()
+    
+    def update_coords_background(self):
+        """Update the COORDS tab background based on current color and brightness"""
+        brightness = self.bg_brightness_slider.value()
+        color_name = self.selected_bg_color
+        
+        # HSV color definitions
+        bg_colors = {
+            'black': (0, 0, 40),
+            'blue': (225, 100, 40),
+            'green': (114, 100, 40),
+            'red': (0, 100, 40),
+        }
+        
+        hsv = bg_colors.get(color_name, (0, 0, 40))
+        h, s, v_max = hsv
+        v = (brightness / 100.0) * v_max
+        rgb = self.hsv_to_rgb(h, s, v)
+        bg_color_hex = f"#{rgb[0]:02x}{rgb[1]:02x}{rgb[2]:02x}"
+        
+        # Update COORDS tab
+        if self.main_window:
+            self.main_window.coords_tab.setStyleSheet(f"background-color: {bg_color_hex};")
+    
+    
+    
+    def on_tab_shown(self):
+        """Called when CONF tab becomes visible - refresh camera list"""
+        import cam_discovery as cam_disc
+        
+        # Get current cameras
+        cameras = cam_disc.get_cameras()
+        
+        # Get expired cameras from CAM tab
+        expired_urls = set()
+        if self.main_window and hasattr(self.main_window, 'cam_tab'):
+            expired_urls = set(self.main_window.cam_tab.expired_cameras.keys())
+        
+        # Rebuild camera section with fresh list
+        if self.camera_section:
+            # Clear ONLY camera items (skip first 3: grace period label, slider, value)
+            # Count how many widgets to skip (grace period takes 3 widget slots)
+            items_to_keep = 3  # grace_label, grace_period_slider container, grace_period_value
+            
+            # Remove everything AFTER the grace period widgets
+            while self.camera_section.content_layout.count() > items_to_keep:
+                item = self.camera_section.content_layout.takeAt(items_to_keep)
+                if item.widget():
+                    item.widget().deleteLater()
+                elif item.layout():
+                    # It's a layout, delete its widgets
+                    while item.layout().count():
+                        child_item = item.layout().takeAt(0)
+                        if child_item.widget():
+                            child_item.widget().deleteLater()
+            
+            # Re-add cameras if found
+            self.camera_combos = {}
+            
+            if cameras and len(cameras) > 0:
+                for cam_name in sorted(cameras.keys()):
+                    # Skip expired cameras - don't show in CONF tab
+                    cam_url = cameras[cam_name]
+                    if cam_url in expired_urls:
+                        continue
+                    
+                    # Camera name header
+                    # Remove mDNS suffix for display
+                    display_cam_name = cam_name
+                    if '._' in display_cam_name:
+                        display_cam_name = display_cam_name.split('._')[0]
+                    
+                    cam_name_label = QLabel(display_cam_name)
+                    cam_name_label.setStyleSheet("""
+                        QLabel {
+                            font-size: 12px;
+                            color: #333;
+                            font-weight: bold;
+                            margin-top: 10px;
+                            border: none;
+                            outline: none;
+                            background: transparent;
+                        }
+                    """)
+                    self.camera_section.add_to_layout(cam_name_label)
+                    
+                    # Rotation buttons layout
+                    rotation_layout = QHBoxLayout()
+                    rotation_layout.setSpacing(8)
+                    
+                    rotation_buttons = {}
+                    saved_rotation = self.config.get_int('camera_rotations', cam_name, default=0)
+                    
+                    for angle in [0, 90, 180, 270]:
+                        btn = QPushButton(f"{angle}°")
+                        is_selected = saved_rotation == angle
+                        
+                        btn.setStyleSheet(f"""
+                            QPushButton {{
+                                background-color: {'#007AFF' if is_selected else '#e0e0e0'};
+                                color: {'#FFFFFF' if is_selected else '#333'};
+                                font-size: 11px;
+                                font-weight: bold;
+                                padding: 8px 12px;
+                                border: {'4px solid #007AFF' if is_selected else '2px solid #ddd'};
+                                border-radius: 6px;
+                                min-width: 50px;
+                            }}
+                            QPushButton:hover {{
+                                border: 3px solid #007AFF;
+                            }}
+                            QPushButton:pressed {{
+                                border: 4px solid #0051d5;
+                            }}
+                        """)
+                        
+                        # Factory function to properly capture loop variables
+                        def make_rotation_handler(camera_name, rotation_angle):
+                            return lambda: self.set_camera_rotation(camera_name, rotation_angle)
+                        
+                        btn.clicked.connect(make_rotation_handler(cam_name, angle))
+                        rotation_buttons[angle] = btn
+                        rotation_layout.addWidget(btn)
+                    
+                    self.camera_combos[cam_name] = rotation_buttons
+                    rotation_layout.addStretch()
+                    self.camera_section.add_layout(rotation_layout)
+            # Don't show "No cameras found" - cameras might just be loading
+            # Keep previous camera list visible if discovery didn't find anything yet
+    
+    def set_camera_rotation(self, camera_name, angle):
+        """Set camera rotation and update button styling"""
+        try:
+            self.config.ensure_section('camera_rotations')
+            
+            # Ensure camera_name is string
+            if not isinstance(camera_name, str):
+                camera_name = str(camera_name)
+            
+            self.config.set_value('camera_rotations', camera_name, str(angle))
+            
+            # Update button styling
+            if camera_name in self.camera_combos:
+                buttons_dict = self.camera_combos[camera_name]
+                
+                # Handle both dict (rotation buttons) and old QComboBox
+                if isinstance(buttons_dict, dict):
+                    for angle_btn, btn in buttons_dict.items():
+                        is_selected = angle_btn == angle
+                        btn.setStyleSheet(f"""
+                            QPushButton {{
+                                background-color: {'#007AFF' if is_selected else '#e0e0e0'};
+                                color: {'#FFFFFF' if is_selected else '#333'};
+                                font-size: 11px;
+                                font-weight: bold;
+                                padding: 8px 12px;
+                                border: {'4px solid #007AFF' if is_selected else '2px solid #ddd'};
+                                border-radius: 6px;
+                                min-width: 50px;
+                            }}
+                            QPushButton:hover {{
+                                border: 3px solid #007AFF;
+                            }}
+                            QPushButton:pressed {{
+                                border: 4px solid #0051d5;
+                            }}
+                        """)
+            
+            self.save_config()
+        except Exception as e:
+            import traceback
+            traceback.print_exc()
+    
+    def save_config(self):
+        """Save configuration to file (called on every change)"""
+        # DMS decimals
+        self.config.set_value('gps', 'show_dms_decimals', str(self.dms_checkbox.isChecked()))
+        gps_core.SHOW_DMS_DECIMALS = self.dms_checkbox.isChecked()
+        
+        # Coordinate font size (divide by multiplier)
+        self.config.set_value('gps', 'coord_font_size', str(self.font_size_slider.value() // _get_slider_multiplier(60, 120)))
+        
+        # Coordinate color
+        self.config.set_value('gps', 'coord_color', self.selected_coord_color)
+        
+        # Metadata font size (divide by multiplier)
+        self.config.set_value('gps', 'meta_font_size', str(self.meta_font_size_slider.value() // _get_slider_multiplier(8, 48)))
+        
+        # Metadata color
+        self.config.set_value('gps', 'meta_color', self.selected_meta_color)
+        
+        # Background color and brightness
+        self.config.ensure_section('coords')
+        self.config.set_value('coords', 'bg_color', self.selected_bg_color)
+        self.config.set_value('coords', 'bg_brightness', str(self.bg_brightness_slider.value() // _get_slider_multiplier(0, 100)))
+        
+        # Map time-based sampling
+        self.config.ensure_section('map')
+        self.config.set_value('map', 'time_based_sampling', self.selected_time)
+        self.config.set_value('map', 'recording_color', self.selected_rec_color)
+        self.config.set_value('map', 'position_radius', str(self.position_radius_slider.value() // _get_slider_multiplier(1, 10)))
+        self.config.set_value('map', 'position_font_size', str(self.position_font_size_slider.value() // _get_slider_multiplier(6, 16)))
+        self.config.set_value('map', 'path_width', str(self.path_width_slider.value() // _get_slider_multiplier(1, 8)))
+        self.config.set_value('map', 'pan_step_pixels', str(self.pan_step_pixels_slider.value() // _get_slider_multiplier(10, 90)))
+        
+        # Camera settings (label font size and color)
+        self.config.ensure_section('camera_settings')
+        self.config.set_value('camera_settings', 'label_font_size', str(self.camera_label_font_size_slider.value() // _get_slider_multiplier(8, 32)))
+        # Find selected camera label color
+        for color_name, btn in self.camera_label_color_buttons.items():
+            if '3px solid' in btn.styleSheet():
+                self.config.set_value('camera_settings', 'label_color', color_name)
+                break
+        
+        # Per-camera rotations
+        self.config.ensure_section('camera_rotations')
+        
+        for cam_name, buttons_dict in self.camera_combos.items():
+            # buttons_dict is now a dict of angle -> button, not a QComboBox
+            if isinstance(buttons_dict, dict):
+                # Find which button is selected (has blue background)
+                # For now, we've already saved it in set_camera_rotation()
+                # so we just need to make sure the config is written
+                pass
+            else:
+                # Legacy support if somehow still a QComboBox
+                rotation = buttons_dict.currentIndex() * 90
+                self.config.set_value('camera_rotations', cam_name, str(rotation))
+
+
