@@ -463,11 +463,11 @@ class MapCanvas(QGraphicsView):
             # STEP 2.2: Fix N+1 queries - use single JOIN query instead of loop
             visible_paths = []
             try:
-                if global_route_recorder and global_route_recorder.db and global_route_recorder.db.connection:
+                if self.route_recorder and self.route_recorder.db and self.route_recorder.db.connection:
                     # Get viewport bounds for culling
                     min_lat, max_lat, min_lon, max_lon = self._get_viewport_bounds()
                     
-                    cursor = global_route_recorder.db.connection.cursor()
+                    cursor = self.route_recorder.db.connection.cursor()
                     # Single query with JOIN - loads all paths and points at once
                     cursor.execute("""
                         SELECT p.path_id, p.color, pp.latitude, pp.longitude
@@ -2420,10 +2420,11 @@ class MapTab(QWidget):
     • Runs smoothly on Raspberry Pi with <50% CPU
     """
     
-    def __init__(self, config, scale_factor=1.0):
+    def __init__(self, config, scale_factor=1.0, route_recorder=None):
         super().__init__()
         self.config = config
         self.scale_factor = scale_factor
+        self.route_recorder = route_recorder
         
         # Current GPS position
         self.current_lat = 56.1612

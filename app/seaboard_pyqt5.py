@@ -2472,7 +2472,7 @@ class SeeBoardApp(QMainWindow):
             log(f"[APP] Creating GPSTab...")
             self.gps_tab = GPSTab(self.config, self.scale_factor)
             log(f"[APP] Creating MapTab...")
-            self.map_tab = MapTab(self.config, self.scale_factor)  # Save reference BEFORE adding to tabs
+            self.map_tab = MapTab(self.config, self.scale_factor, global_route_recorder)  # Save reference BEFORE adding to tabs
             log(f"[APP] map_tab saved: {self.map_tab}")
             log(f"[APP] Creating PathsTab...")
             self.paths_tab = PathsTab(self.config, self, self.scale_factor, global_route_recorder)
