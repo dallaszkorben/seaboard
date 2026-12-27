@@ -99,6 +99,68 @@ ps aux | grep $APP_PID | grep -v grep || echo "✓ Killed"
 
 # Raspberry Pi Connection & Deployment
 
+## Testing on RP via SeaBoard Icon
+
+**CRITICAL: When testing the app on RP after code changes, MUST run through the SeaBoard icon, not SSH terminal**
+
+### Why Test Through the Icon?
+- Icon runs via desktop shell (`bash /home/pi/Projects/seaboard/seaboard_pyqt5.sh`)
+- This sets the correct working directory and environment for the GUI
+- SSH terminal testing doesn't catch working directory issues
+- SSH terminal doesn't catch display/Qt plugin path issues
+- Real-world usage goes through the icon, so testing must too
+
+### How to Test Through SeaBoard Icon
+
+1. **SSH to RP and pull latest changes:**
+   ```bash
+   ssh pi@192.168.0.210
+   cd /home/pi/Projects/seaboard
+   git pull origin master
+   ```
+
+2. **Close any running SeaBoard instance:**
+   ```bash
+   # From RP terminal or SSH
+   killall -9 python3  # Only if no other Python apps should stay running
+   # OR use specific PID if other Python processes running
+   ps aux | grep seaboard_pyqt5 | grep -v grep
+   kill -9 <PID>
+   ```
+
+3. **Click the SeaBoard icon on RP desktop**
+   - Should appear in taskbar or on desktop
+   - Wait 5-8 seconds for app to start
+   - Verify app window appears without errors
+
+4. **Check for resource file errors**
+   - Look for "Error: MBTiles file not found!" in app
+   - Look for "Error loading water droplet marker" messages
+   - Verify map displays correctly with GPS marker
+
+5. **If app doesn't start:**
+   - SSH back and check `/home/pi/.local/share/applications/Seaboard` desktop file
+   - Verify `seaboard_pyqt5.sh` has correct `cd` command (should NOT be commented out)
+   - Run shell script manually: `bash /home/pi/Projects/seaboard/seaboard_pyqt5.sh`
+   - Check for file path errors in output
+
+### Shell Script Requirements
+
+The `seaboard_pyqt5.sh` script **MUST** have these critical lines uncommented:
+
+```bash
+SEABOARD_DIR="/home/pi/Projects/seaboard"
+cd "$SEABOARD_DIR" || exit 1
+```
+
+**❌ DO NOT HAVE COMMENTED OUT:**
+```bash
+#SEABOARD_DIR="/home/pi/Projects/seaboard"
+#cd "$SEABOARD_DIR" || exit 1
+```
+
+If commented out, the app starts from wrong directory and fails to find resources.
+
 ## RP SSH Configuration
 
 **CORRECT RP IP:** `192.168.0.210`
