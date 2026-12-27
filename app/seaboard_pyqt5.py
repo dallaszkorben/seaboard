@@ -56,6 +56,7 @@ from PIL import Image, ImageDraw
 import gps_core
 import cam_discovery
 import map_generator
+from map_generator import WebMercator
 import route_recorder as route_recorder_module
 from route_database import PathDatabase
 from route_recorder import RouteRecorder
@@ -63,58 +64,6 @@ from map_renderer import MapRenderer, MapCache
 from config_loader import ConfigLoader
 
 log("PyQt5 and backend imports OK")
-
-# ============================================================================
-# WEB MERCATOR - Coordinate conversion utilities
-# ============================================================================
-
-class WebMercator:
-    """Web Mercator coordinate conversion utilities."""
-    TILE_SIZE = 256
-    MAX_LAT = 85.051129
-    
-    @staticmethod
-    def lat_lon_to_world(lat, lon, zoom):
-        """Convert latitude/longitude to world coordinates at given zoom level."""
-        lat = max(-WebMercator.MAX_LAT, min(WebMercator.MAX_LAT, lat))
-        lat_rad = math.radians(lat)
-        lon_rad = math.radians(lon)
-        
-        C = (WebMercator.TILE_SIZE / (2 * math.pi)) * (2 ** zoom)
-        
-        x = C * (lon_rad + math.pi)
-        y = C * (math.pi - math.log(math.tan(math.pi / 4 + lat_rad / 2)))
-        
-        return x, y
-    
-    @staticmethod
-    def world_to_lat_lon(world_x, world_y, zoom):
-        """Convert world coordinates back to latitude/longitude."""
-        C = (WebMercator.TILE_SIZE / (2 * math.pi)) * (2 ** zoom)
-        
-        lon = (world_x / C) - math.pi
-        lat = 2 * math.atan(math.exp(math.pi - world_y / C)) - math.pi / 2
-        
-        return math.degrees(lat), math.degrees(lon)
-    
-    @staticmethod
-    def world_to_pixel(world_x, world_y, center_x, center_y, canvas_w, canvas_h):
-        """Convert world coordinates to pixel coordinates on canvas."""
-        pixel_x = int((world_x - center_x) + canvas_w / 2)
-        pixel_y = int((world_y - center_y) + canvas_h / 2)
-        return pixel_x, pixel_y
-    
-    @staticmethod
-    def lat_lon_to_tile(lat, lon, zoom):
-        """Convert lat/lon to tile X/Y indices."""
-        lat = max(-WebMercator.MAX_LAT, min(WebMercator.MAX_LAT, lat))
-        
-        tile_x = int((lon + 180) / 360 * (2 ** zoom))
-        
-        lat_rad = math.radians(lat)
-        tile_y = int((1.0 - math.log(math.tan(lat_rad) + 1 / math.cos(lat_rad)) / math.pi) / 2.0 * (2 ** zoom))
-        
-        return tile_x, tile_y
 
 # ============================================================================
 # CUSTOM TAB BAR - Dynamic sizing to content
