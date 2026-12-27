@@ -61,10 +61,13 @@ from route_database import PathDatabase
 from route_recorder import RouteRecorder
 from map_renderer import MapRenderer, MapCache
 from config_loader import ConfigLoader
+from tabs.info_tab import InfoTab
 from tabs.conf_tab import ConfTab
 from tabs.cam_tab import CamTab
 from tabs.map_tab import MapTab
 from tabs.paths_tab import PathsTab
+from tabs.gps_tab import GPSTab
+from tabs.exit_tab import ExitTab
 from camera_manager import start_new_cameras, stop_all_cameras, pause_all_cameras, resume_all_cameras
 
 log("PyQt5 and backend imports OK")
@@ -1503,385 +1506,6 @@ class GPSWorker(QThread):
 # TABS
 # ============================================================================
 
-class CoordsTab(QWidget):
-    """GPS COORDINATES TAB - Display real-time GPS position and tracking data
-    
-    PURPOSE:
-    --------
-    This tab displays current GPS coordinates and satellite information in real-time.
-    It shows the boat's position (latitude, longitude, altitude) and can record the
-    journey as a navigation path.
-    
-    DISPLAY INFORMATION:
-    --------------------
-    • Latitude / Longitude: Current GPS position in decimal degrees
-    • Altitude: Height above sea level in meters
-    • Satellites: Number of satellites used for GPS fix
-    • Fix Quality: GPS fix status (No Fix, 2D, 3D)
-    • Speed: Current speed in knots or km/h (if available)
-    • Heading: Compass direction (0-360 degrees)
-    
-    RECORDING FEATURES:
-    -------------------
-    When recording is active, the tab:
-    • Records all GPS points in real-time (every 500ms)
-    • Stores path name, color, and all waypoints
-    • Saves data to local database (SQLite)
-    • Updates MapTab with live GPS marker position
-    • Can be viewed/managed in PATHS tab
-    
-    BUTTON CONTROLS:
-    ----------------
-    • REC button: Start/stop recording new navigation path
-    • Colors: Choose recording path color (Red, Green, Blue, Yellow, etc.)
-    
-    GPS UPDATE RATE:
-    ----------------
-    • Updates every 500ms with render throttling
-    • Smooth performance on Raspberry Pi
-    • Minimal CPU impact even with recording active
-    """
-    
-    def __init__(self, config, scale_factor=1.0):
-        super().__init__()
-        self.config = config
-        self.scale_factor = scale_factor
-        # Configurable border/padding variable - dynamic based on screen
-        self.COORDS_PADDING = int(5 * scale_factor)  # pixels for border/margin around containers
-        self.recording = False
-        self.initUI()
-    
-    def hsv_to_rgb(self, h, s, v):
-        """Convert HSV (0-360, 0-100, 0-100) to RGB (0-255, 0-255, 0-255)"""
-        h = h / 60.0
-        s = s / 100.0
-        v = v / 100.0
-        
-        c = v * s
-        x = c * (1 - abs((h % 2) - 1))
-        m = v - c
-        
-        if h < 1:
-            r, g, b = c, x, 0
-        elif h < 2:
-            r, g, b = x, c, 0
-        elif h < 3:
-            r, g, b = 0, c, x
-        elif h < 4:
-            r, g, b = 0, x, c
-        elif h < 5:
-            r, g, b = x, 0, c
-        else:
-            r, g, b = c, 0, x
-        
-        # Clamp to 0-255 range to ensure valid hex conversion
-        r = max(0, min(255, int((r + m) * 255)))
-        g = max(0, min(255, int((g + m) * 255)))
-        b = max(0, min(255, int((b + m) * 255)))
-        
-        return (r, g, b)
-    
-    def initUI(self):
-        """
-        ═══════════════════════════════════════════════════════════════════
-        ⚠️  CONTAINER STRUCTURE - DO NOT MODIFY UNLESS EXPLICITLY REQUESTED
-        ═══════════════════════════════════════════════════════════════════
-        
-        The GPS tab uses a FIXED 3-CONTAINER LAYOUT:
-        
-        1. NORTH: Coordinates (Latitude & Longitude in DMS format)
-        2. MIDDLE: Spacer (stretches to fill available vertical space)
-        3. SOUTH: Metadata (Time, Quality, Satellites)
-        
-        Changes to this structure (adding/removing containers, changing layout
-        types, modifying stretch factors, etc.) require explicit user approval.
-        
-        ⚠️  Only modify:
-           - Font sizes, colors, text content within existing labels
-           - Spacing/padding within containers (not between them)
-           - Label styling (but not container arrangement)
-           
-        DO NOT modify without user permission:
-           - Container arrangement or layout hierarchy
-           - Stretch factors (1 for spacer, 0 for others)
-           - Number of containers or their purpose
-           - Main layout orientation
-        ═══════════════════════════════════════════════════════════════════
-        """
-        # Main layout - vertical
-        main_layout = QVBoxLayout()
-        main_layout.setContentsMargins(0, 0, 0, 0)
-        main_layout.setSpacing(0)
-        
-        # Get background color from config
-        try:
-            bg_brightness = self.config.get_int('coords', 'bg_brightness', default=40)
-            bg_color_name = self.config.get_str('coords', 'bg_color', default='black')
-            
-            bg_colors = {
-                'black': (0, 0, 40),
-                'blue': (225, 100, 40),
-                'green': (114, 100, 40),
-                'red': (0, 100, 40),
-            }
-            
-            hsv = bg_colors.get(bg_color_name, (0, 0, 40))
-            h, s, v_max = hsv
-            v = (bg_brightness / 100.0) * v_max
-            rgb = self.hsv_to_rgb(h, s, v)
-            bg_color_hex = f"#{rgb[0]:02x}{rgb[1]:02x}{rgb[2]:02x}"
-        except:
-            bg_color_hex = "#000028"
-        
-        # ─── NORTH CONTAINER: Coordinates ───
-        coordinates_container = QWidget()
-        coordinates_container.setStyleSheet(f"background-color: {bg_color_hex};")
-        coords_layout = QVBoxLayout()
-        coords_layout.setContentsMargins(0, 0, 0, 0)
-        coords_layout.setSpacing(0)
-        
-        # Get coordinate style from config
-        try:
-            coord_font_size = self.config.get_int('gps', 'coord_font_size', default=65)
-            coord_color_name = self.config.get_str('gps', 'coord_color', default='lime')
-            color_map = {
-                'yellow': '#FFFF00',
-                'white': '#FFFFFF',
-                'cyan': '#00FFFF',
-                'lime': '#00FF00',
-                'red': '#FF0000',
-                'orange': '#FFA500',
-            }
-            coord_color_hex = color_map.get(coord_color_name, '#00FF00')
-        except:
-            coord_font_size = 65
-            coord_color_hex = '#00FF00'
-        
-        # Latitude label
-        self.lat_label = QLabel("--°--'--\"")
-        self.lat_label.setFont(QFont("Helvetica", coord_font_size, QFont.Bold))
-        # Initial color is red to indicate no signal by default
-        self.lat_label.setStyleSheet(f"color: #FF0000; background-color: transparent; margin: 0px; padding: 0px;")
-        self.lat_label.setAlignment(Qt.AlignCenter)
-        coords_layout.addWidget(self.lat_label)
-        
-        # Longitude label
-        self.lon_label = QLabel("---°--'--\"")
-        self.lon_label.setFont(QFont("Helvetica", coord_font_size, QFont.Bold))
-        # Initial color is red to indicate no signal by default
-        self.lon_label.setStyleSheet(f"color: #FF0000; background-color: transparent; margin: 0px; padding: 0px;")
-        self.lon_label.setAlignment(Qt.AlignCenter)
-        coords_layout.addWidget(self.lon_label)
-        
-        coordinates_container.setLayout(coords_layout)
-        
-        # ─── TOP SPACER (stretches) ───
-        top_spacer = QWidget()
-        top_spacer.setStyleSheet(f"background-color: {bg_color_hex};")
-        top_spacer_layout = QVBoxLayout()
-        top_spacer_layout.setContentsMargins(0, 0, 0, 0)
-        top_spacer_layout.setSpacing(0)
-        top_spacer.setLayout(top_spacer_layout)
-        main_layout.addWidget(top_spacer, 1)  # Stretch to center coordinates vertically
-        
-        # Add coordinates (now centered)
-        main_layout.addWidget(coordinates_container)
-        
-        # ─── MIDDLE CONTAINER: Spacer (stretches) ───
-        spacer_container = QWidget()
-        spacer_container.setStyleSheet(f"background-color: {bg_color_hex};")
-        spacer_layout = QVBoxLayout()
-        spacer_layout.setContentsMargins(0, 0, 0, 0)
-        spacer_layout.setSpacing(0)
-        spacer_container.setLayout(spacer_layout)
-        main_layout.addWidget(spacer_container, 1)  # This stretches to fill available space
-        
-        # ─── SOUTH CONTAINER: Metadata ───
-        metadata_container = QWidget()
-        metadata_container.setStyleSheet(f"background-color: {bg_color_hex};")
-        metadata_layout = QVBoxLayout()
-        metadata_layout.setContentsMargins(0, 0, 0, 0)
-        metadata_layout.setSpacing(2)
-        
-        # Get metadata style from config
-        try:
-            meta_font_size = self.config.get_int('gps', 'meta_font_size', default=12)
-            meta_color_name = self.config.get_str('gps', 'meta_color', default='white')
-            meta_color_hex = color_map.get(meta_color_name, '#FFFFFF')
-        except:
-            meta_font_size = 12
-            meta_color_hex = '#FFFFFF'
-        
-        # Time label
-        self.time_label = QLabel("Time: --:--:--")
-        self.time_label.setFont(QFont("Helvetica", meta_font_size))
-        self.time_label.setStyleSheet(f"color: {meta_color_hex}; background-color: transparent;")
-        self.time_label.setAlignment(Qt.AlignCenter)
-        metadata_layout.addWidget(self.time_label)
-        
-        # Quality label
-        self.qual_label = QLabel("Quality: No Signal")
-        self.qual_label.setFont(QFont("Helvetica", meta_font_size))
-        self.qual_label.setStyleSheet(f"color: {meta_color_hex}; background-color: transparent;")
-        self.qual_label.setAlignment(Qt.AlignCenter)
-        metadata_layout.addWidget(self.qual_label)
-        
-        # Satellites label
-        self.sat_label = QLabel("Satellites: - used / - visible")
-        self.sat_label.setFont(QFont("Helvetica", meta_font_size))
-        self.sat_label.setStyleSheet(f"color: {meta_color_hex}; background-color: transparent;")
-        self.sat_label.setAlignment(Qt.AlignCenter)
-        metadata_layout.addWidget(self.sat_label)
-        
-        metadata_container.setLayout(metadata_layout)
-        main_layout.addWidget(metadata_container)
-        
-        self.setLayout(main_layout)
-        
-        # Store these for later use
-        self.coordinates_container = coordinates_container
-        self.spacer_container = spacer_container
-        self.metadata_container = metadata_container
-        
-        # Start GPS worker
-        self.gps_worker = GPSWorker()
-        self.gps_worker.signals.updated.connect(self.update_gps)
-        self.gps_worker.start()
-    
-    def update_gps(self, data):
-        """Handle GPS updates"""
-        # Get the configured coordinate color
-        try:
-            coord_color_name = self.config.get_str('gps', 'coord_color', default='lime')
-            color_map = {
-                'yellow': '#FFFF00',
-                'white': '#FFFFFF',
-                'cyan': '#00FFFF',
-                'lime': '#00FF00',
-                'red': '#FF0000',
-                'orange': '#FFA500',
-            }
-            coord_color = color_map.get(coord_color_name, '#00FF00')
-        except:
-            coord_color = '#00FF00'
-        
-        # Get metadata color
-        try:
-            meta_color_name = self.config.get_str('gps', 'meta_color', default='white')
-            color_map = {
-                'yellow': '#FFFF00',
-                'white': '#FFFFFF',
-                'cyan': '#00FFFF',
-                'lime': '#00FF00',
-                'red': '#FF0000',
-                'orange': '#FFA500',
-            }
-            meta_color = color_map.get(meta_color_name, '#FFFFFF')
-        except:
-            meta_color = '#FFFFFF'
-        
-        if data and data.get('status') == 'fix':
-            # Have GPS fix
-            lat_decimal = data.get('lat', 0)
-            lon_decimal = data.get('lon', 0)
-            
-            # Convert to DMS format
-            lat_dms = gps_core._dd_to_dms(lat_decimal)
-            lon_dms = gps_core._dd_to_dms(lon_decimal)
-            
-            # Update coordinate labels
-            self.lat_label.setStyleSheet(f"color: {coord_color}; background-color: transparent; margin: 0px; padding: 0px;")
-            self.lon_label.setStyleSheet(f"color: {coord_color}; background-color: transparent; margin: 0px; padding: 0px;")
-            self.lat_label.setText(lat_dms)
-            self.lon_label.setText(lon_dms)
-            
-            # Update metadata
-            time_str = data.get('time', '--:--:--')
-            qual_str = data.get('quality', 'Fix')
-            sats_used = data.get('sats_used', 0)
-            sats_visible = data.get('sats_visible', 0)
-            
-            self.time_label.setText(f"Time: {time_str}")
-            self.qual_label.setText(f"Quality: {qual_str}")
-            self.sat_label.setText(f"Satellites: {sats_used} used / {sats_visible} visible")
-        
-        elif data and data.get('status') == 'no_fix':
-            # Have GPS but no fix (searching for satellites)
-            self.lat_label.setStyleSheet(f"color: #FFA500; background-color: transparent; margin: 0px; padding: 0px;")
-            self.lon_label.setStyleSheet(f"color: #FFA500; background-color: transparent; margin: 0px; padding: 0px;")
-            self.lat_label.setText("--°--'--\"")
-            self.lon_label.setText("---°--'--\"")
-            
-            time_str = data.get('time', '--:--:--')
-            sats_used = data.get('sats_used', 0)
-            sats_visible = data.get('sats_visible', 0)
-            
-            self.time_label.setText(f"Time: {time_str}")
-            self.qual_label.setText("Quality: Searching...")
-            self.sat_label.setText(f"Satellites: {sats_used} used / {sats_visible} visible")
-        
-        else:
-            # No GPS data
-            self.lat_label.setStyleSheet(f"color: #FF0000; background-color: transparent; margin: 0px; padding: 0px;")
-            self.lon_label.setStyleSheet(f"color: #FF0000; background-color: transparent; margin: 0px; padding: 0px;")
-            self.lat_label.setText("--°--'--\"")
-            self.lon_label.setText("---°--'--\"")
-            
-            self.time_label.setText("Time: --:--:--")
-            self.qual_label.setText("Quality: No Signal")
-            self.sat_label.setText("Satellites: - used / - visible")
-        
-        # Forward GPS data to MapTab for map rendering
-        if hasattr(self, 'map_tab_reference') and self.map_tab_reference and data:
-            self.map_tab_reference.on_gps_update(data)
-    
-    def start_recording(self):
-        """Start recording route"""
-        pass
-    
-    def stop_recording(self):
-        """Stop recording route"""
-        pass
-    
-    def on_tab_shown(self):
-        """Called when this tab becomes visible - reload config"""
-        gps_core.SHOW_DMS_DECIMALS = self.config.get_bool('gps', 'show_dms_decimals', default=False)
-        
-        # Reload coordinates font and color
-        font_size = self.config.get_int('gps', 'coord_font_size', default=65)
-        color_name = self.config.get_str('gps', 'coord_color', default='lime')
-        color_map = {
-            'yellow': '#FFFF00',
-            'white': '#FFFFFF',
-            'cyan': '#00FFFF',
-            'lime': '#00FF00',
-            'red': '#FF0000',
-            'orange': '#FFA500',
-        }
-        color_hex = color_map.get(color_name, '#00FF00')
-        
-        self.lat_label.setFont(QFont("Helvetica", font_size, QFont.Bold))
-        self.lon_label.setFont(QFont("Helvetica", font_size, QFont.Bold))
-        self.lat_label.setStyleSheet(f"color: {color_hex}; background-color: transparent;")
-        self.lon_label.setStyleSheet(f"color: {color_hex}; background-color: transparent;")
-        
-        # Reload metadata font and color
-        meta_font_size = self.config.get_int('gps', 'meta_font_size', default=12)
-        meta_color_name = self.config.get_str('gps', 'meta_color', default='white')
-        meta_color_hex = color_map.get(meta_color_name, '#FFFFFF')
-        
-        self.time_label.setFont(QFont("Helvetica", meta_font_size))
-        self.qual_label.setFont(QFont("Helvetica", meta_font_size))
-        self.sat_label.setFont(QFont("Helvetica", meta_font_size))
-        self.time_label.setStyleSheet(f"color: {meta_color_hex}; background-color: transparent;")
-        self.qual_label.setStyleSheet(f"color: {meta_color_hex}; background-color: transparent;")
-        self.sat_label.setStyleSheet(f"color: {meta_color_hex}; background-color: transparent;")
-
-
-# ============================================================================
-# TOUCH-ENABLED MAP LABEL
-# ============================================================================
-
 class TouchMapLabel(QLabel):
     """QLabel with touch pan and pinch-zoom support."""
     
@@ -2765,211 +2389,6 @@ def main():
         
         return super().event(event)
 
-class InfoTab(QWidget):
-    """Info tab - displays application information with hamburger menu icon.
-    
-    This tab shows the application name, version, and usage information.
-    It appears as the first tab with a hamburger menu icon (☰) taking minimal width.
-    Features a vertical scrollbar on the right for additional content.
-    """
-    
-    def __init__(self, scale_factor=1.0):
-        super().__init__()
-        self.scale_factor = scale_factor
-        
-        # Import version information
-        from version import __version__, __app_name__, __description__
-        
-        # Create main layout
-        main_layout = QVBoxLayout()
-        main_layout.setContentsMargins(0, 0, 0, 0)
-        main_layout.setSpacing(0)
-        
-        # Create scrollable area
-        scroll_area = QScrollArea()
-        scroll_area.setWidgetResizable(True)
-        scroll_area.setStyleSheet("""
-            QScrollArea {
-                border: none;
-                background-color: white;
-            }
-            QScrollBar:vertical {
-                border: none;
-                background-color: #f0f0f0;
-                width: 15px;
-                margin: 0px 0px 0px 0px;
-            }
-            QScrollBar::handle:vertical {
-                background-color: #0066CC;
-                border-radius: 7px;
-                min-height: 20px;
-            }
-            QScrollBar::handle:vertical:hover {
-                background-color: #0051a8;
-            }
-            QScrollBar::add-line:vertical {
-                border: none;
-                background: none;
-            }
-            QScrollBar::sub-line:vertical {
-                border: none;
-                background: none;
-            }
-        """)
-        
-        # Create content widget for scroll area
-        content_widget = QWidget()
-        content_layout = QVBoxLayout()
-        content_layout.setContentsMargins(int(20 * scale_factor), int(20 * scale_factor),
-                                          int(20 * scale_factor), int(20 * scale_factor))
-        content_layout.setSpacing(int(20 * scale_factor))
-        
-        # Add stretch at top
-        content_layout.addStretch()
-        
-        # Create centered container for info
-        info_container = QWidget()
-        info_layout = QVBoxLayout()
-        info_layout.setContentsMargins(0, 0, 0, 0)
-        info_layout.setSpacing(int(15 * scale_factor))
-        info_layout.setAlignment(Qt.AlignCenter)
-        
-        # App name
-        app_name_label = QLabel(__app_name__)
-        app_name_font = QFont("Arial", int(72 * scale_factor), QFont.Bold)
-        app_name_label.setFont(app_name_font)
-        app_name_label.setAlignment(Qt.AlignCenter)
-        app_name_label.setStyleSheet("color: #000000;")  # Dark black text for visibility
-        info_layout.addWidget(app_name_label)
-        
-        # Version
-        version_label = QLabel(f"Version {__version__}")
-        version_font = QFont("Arial", int(52 * scale_factor), QFont.Bold)
-        version_label.setFont(version_font)
-        version_label.setAlignment(Qt.AlignCenter)
-        version_label.setStyleSheet("color: #0066CC;")
-        info_layout.addWidget(version_label)
-        
-        # Separator
-        separator = QLabel("─" * 40)
-        separator.setAlignment(Qt.AlignCenter)
-        separator.setStyleSheet("color: #CCCCCC;")
-        info_layout.addWidget(separator)
-        
-        # Description
-        description_label = QLabel(__description__)
-        description_font = QFont("Arial", int(28 * scale_factor))
-        description_label.setFont(description_font)
-        description_label.setAlignment(Qt.AlignCenter)
-        description_label.setWordWrap(True)
-        description_label.setStyleSheet("color: #333333;")  # Dark grey text for visibility
-        info_layout.addWidget(description_label)
-        
-        # Usage information
-        usage_text = """
-        USAGE:
-
-        MAP Tab: Display and navigate the marine map
-        • Use +/- buttons to zoom in/out
-        • Pan by dragging with middle mouse button or single finger
-        • Press R to recenter on GPS position
-
-        GPS Tab: View current GPS coordinates and position tracking
-
-        PATHS Tab: Manage and view recorded navigation paths
-
-        CAM Tab: Display camera feed from connected camera device
-
-        CONF Tab: Access application settings and configuration
-
-        EXIT Tab: Close the application
-
-        GPS Updates every 500ms with render throttling
-        for smooth performance on Raspberry Pi.
-        """
-        
-        usage_label = QLabel(usage_text.strip())
-        usage_font = QFont("Courier", int(20 * scale_factor))
-        usage_label.setFont(usage_font)
-        usage_label.setAlignment(Qt.AlignLeft | Qt.AlignTop)
-        usage_label.setWordWrap(True)
-        usage_label.setStyleSheet("background-color: #F5F5F5; color: #000000; padding: 10px; border-radius: 5px;")  # Dark text on light background
-        info_layout.addWidget(usage_label)
-        
-        info_container.setLayout(info_layout)
-        content_layout.addWidget(info_container)
-        
-        # Add stretch at bottom
-        content_layout.addStretch()
-        
-        content_widget.setLayout(content_layout)
-        scroll_area.setWidget(content_widget)
-        
-        # Add scroll area to main layout
-        main_layout.addWidget(scroll_area)
-        
-        self.setLayout(main_layout)
-
-
-class ExitTab(QWidget):
-    """Exit tab - displays exit button to close the application"""
-    
-    def __init__(self, main_window, scale_factor=1.0):
-        super().__init__()
-        self.main_window = main_window
-        self.scale_factor = scale_factor
-        
-        # Create layout
-        layout = QVBoxLayout()
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(0)
-        
-        # Add stretch at top
-        layout.addStretch()
-        
-        # Create centered container for button
-        button_container = QWidget()
-        button_layout = QHBoxLayout()
-        button_layout.setContentsMargins(0, 0, 0, 0)
-        button_layout.addStretch()
-        
-        # Create EXIT button with large size for touchscreen
-        exit_button = QPushButton("EXIT")
-        button_size = int(150 * self.scale_factor)
-        exit_button.setMinimumSize(button_size, button_size)
-        exit_button.setFont(QFont("Arial", int(32 * self.scale_factor), QFont.Bold))
-        exit_button.setStyleSheet("""
-            QPushButton {
-                background-color: #FF3B30;
-                color: white;
-                border: none;
-                border-radius: 10px;
-                font-weight: bold;
-            }
-            QPushButton:pressed {
-                background-color: #CC2E24;
-            }
-            QPushButton:hover {
-                background-color: #E63028;
-            }
-        """)
-        exit_button.clicked.connect(self.on_exit_clicked)
-        
-        button_layout.addWidget(exit_button)
-        button_layout.addStretch()
-        
-        button_container.setLayout(button_layout)
-        layout.addWidget(button_container)
-        
-        # Add stretch at bottom
-        layout.addStretch()
-        
-        self.setLayout(layout)
-    
-    def on_exit_clicked(self):
-        """Handle exit button click"""
-        self.main_window.close()
-
 
 class SeeBoardApp(QMainWindow):
     """Main Application"""
@@ -3050,8 +2469,8 @@ class SeeBoardApp(QMainWindow):
         try:
             log(f"[APP] Creating InfoTab...")
             self.info_tab = InfoTab(self.scale_factor)
-            log(f"[APP] Creating CoordsTab...")
-            self.coords_tab = CoordsTab(self.config, self.scale_factor)
+            log(f"[APP] Creating GPSTab...")
+            self.gps_tab = GPSTab(self.config, self.scale_factor)
             log(f"[APP] Creating MapTab...")
             self.map_tab = MapTab(self.config, self.scale_factor)  # Save reference BEFORE adding to tabs
             log(f"[APP] map_tab saved: {self.map_tab}")
@@ -3072,7 +2491,7 @@ class SeeBoardApp(QMainWindow):
         
         # Add tabs in order: Info first (hamburger menu), then all other tabs
         self.tabs.addTab(self.info_tab, self.TAB_NAMES['info'])
-        self.tabs.addTab(self.coords_tab, self.TAB_NAMES['coords'])
+        self.tabs.addTab(self.gps_tab, self.TAB_NAMES['coords'])
         self.tabs.addTab(self.map_tab, self.TAB_NAMES['map'])
         self.tabs.addTab(self.paths_tab, self.TAB_NAMES['paths'])
         self.tabs.addTab(self.cam_tab, self.TAB_NAMES['cam'])
@@ -3088,11 +2507,11 @@ class SeeBoardApp(QMainWindow):
         info_tab_width = int(60 * self.scale_factor)  # Just enough for the icon
         self.tabs.tabBar().setTabButton(0, QTabBar.RightSide, None)  # Remove any buttons
         
-        # IMPORTANT: Connect GPS updates from CoordsTab to MapTab
-        # CoordsTab creates the GPS worker, so we need to forward updates to MapTab
-        log(f"[APP] Linking coords_tab GPS to map_tab...")
-        self.coords_tab.map_tab_reference = self.map_tab
-        log(f"[APP] coords_tab.map_tab_reference set to {self.map_tab}")
+        # IMPORTANT: Connect GPS updates from GPSTab to MapTab
+        # GPSTab creates the GPS worker, so we need to forward updates to MapTab
+        log(f"[APP] Linking gps_tab GPS to map_tab...")
+        self.gps_tab.map_tab_reference = self.map_tab
+        log(f"[APP] gps_tab.map_tab_reference set to {self.map_tab}")
         
         # Style tabs for touchscreen - simple and proper
         tab_padding = int(6 * self.scale_factor)
@@ -3261,8 +2680,8 @@ class SeeBoardApp(QMainWindow):
         except:
             pass
         try:
-            self.coords_tab.gps_worker.stop()
-            self.coords_tab.gps_worker.wait(1000)
+            self.gps_tab.gps_worker.stop()
+            self.gps_tab.gps_worker.wait(1000)
         except:
             pass
         print("[APP] Shutdown complete")
