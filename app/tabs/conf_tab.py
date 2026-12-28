@@ -131,6 +131,7 @@ class ConfTab(QWidget):
         self.main_window = main_window
         self.scale_factor = scale_factor
         self.camera_section = None  # Will be set during initUI
+        self.connected_cameras_layout = None  # Will be set during initUI for dynamic camera updates
         self.initUI()
 
     def initUI(self):
@@ -822,6 +823,19 @@ class ConfTab(QWidget):
         label_layout.addLayout(color_layout)
         label_box.setLayout(label_layout)
 
+        # ======================================================
+        # === Connected Cameras group box (with 1px border) ===
+        # ======================================================
+
+        connected_cameras_box = QGroupBox("Connected Cameras")
+        connected_cameras_box.setStyleSheet(SECTION_BOX_STYLESHEET)
+        self.connected_cameras_layout = QVBoxLayout()
+        self.connected_cameras_layout.setContentsMargins(10, 5, 10, 5)
+        self.connected_cameras_layout.setSpacing(5)
+        
+        # Store direct reference to the box for use in on_tab_shown()
+        self.connected_cameras_box = connected_cameras_box
+
         # Add boxes to camera section
         camera_section.add_to_layout(general_cam_box)
         camera_section.add_to_layout(label_box)
@@ -850,7 +864,7 @@ class ConfTab(QWidget):
                         background: transparent;
                     }
                 """)
-                camera_section.add_to_layout(cam_name_label)
+                self.connected_cameras_layout.addWidget(cam_name_label)
 
                 # Rotation buttons layout
                 rotation_layout = QHBoxLayout()
@@ -892,8 +906,11 @@ class ConfTab(QWidget):
 
                 self.camera_combos[cam_name] = rotation_buttons
                 rotation_layout.addStretch()
-                camera_section.add_layout(rotation_layout)
+                self.connected_cameras_layout.addLayout(rotation_layout)
         # Don't show "No cameras found" - cameras might just be loading
+
+        connected_cameras_box.setLayout(self.connected_cameras_layout)
+        camera_section.add_to_layout(connected_cameras_box)
 
         scroll_layout.addWidget(camera_section)
 
@@ -1267,108 +1284,98 @@ class ConfTab(QWidget):
 
 
     def on_tab_shown(self):
-        """Called when CONF tab becomes visible - refresh camera list"""
+        """Called when CONF tab becomes visible - populate cameras on first view"""
         import cam_discovery as cam_disc
+        import time
+
+        # PURPOSE: Populate connected cameras on first tab view
+        # WHY: Cameras are discovered asynchronously, not available during initUI
+        # WHEN: Called when user clicks CONF tab
+        # SERVES: Lazy-load cameras after they've been discovered by mDNS
 
         # Get current cameras
         cameras = cam_disc.get_cameras()
+        
+        # If no cameras found, wait a bit and try again (mDNS discovery takes time)
+        if not cameras:
+            time.sleep(2)
+            cameras = cam_disc.get_cameras()
 
-        # Get expired cameras from CAM tab
-        expired_urls = set()
-        if self.main_window and hasattr(self.main_window, 'cam_tab'):
-            expired_urls = set(self.main_window.cam_tab.expired_cameras.keys())
-
-        # Rebuild camera section with fresh list
-        if self.camera_section:
-            # Clear ONLY camera items (skip first 3: grace period label, slider, value)
-            # Count how many widgets to skip (grace period takes 3 widget slots)
-            items_to_keep = 3  # grace_label, grace_period_slider container, grace_period_value
-
-            # Remove everything AFTER the grace period widgets
-            while self.camera_section.content_layout.count() > items_to_keep:
-                item = self.camera_section.content_layout.takeAt(items_to_keep)
-                if item.widget():
-                    item.widget().deleteLater()
-                elif item.layout():
-                    # It's a layout, delete its widgets
-                    while item.layout().count():
-                        child_item = item.layout().takeAt(0)
-                        if child_item.widget():
-                            child_item.widget().deleteLater()
-
-            # Re-add cameras if found
+        # Use direct reference to the box and layout stored in initUI
+        if self.connected_cameras_box and cameras:
+            layout = self.connected_cameras_layout
+            
+            # Only populate once - check if already populated
+            if layout.count() > 0:
+                return
+            
             self.camera_combos = {}
+            
+            for cam_name in sorted(cameras.keys()):
+                # Remove mDNS suffix for display
+                display_cam_name = cam_name
+                if '._' in display_cam_name:
+                    display_cam_name = display_cam_name.split('._')[0]
+                
+                # Camera name label
+                cam_name_label = QLabel(display_cam_name)
+                cam_name_label.setStyleSheet("""
+                    QLabel {
+                        font-size: 12px;
+                        color: #333;
+                        font-weight: bold;
+                        margin-top: 10px;
+                        border: none;
+                        outline: none;
+                        background: transparent;
+                    }
+                """)
+                layout.addWidget(cam_name_label)
 
-            if cameras and len(cameras) > 0:
-                for cam_name in sorted(cameras.keys()):
-                    # Skip expired cameras - don't show in CONF tab
-                    cam_url = cameras[cam_name]
-                    if cam_url in expired_urls:
-                        continue
+                # Rotation buttons
+                rotation_layout = QHBoxLayout()
+                rotation_layout.setSpacing(8)
 
-                    # Camera name header
-                    # Remove mDNS suffix for display
-                    display_cam_name = cam_name
-                    if '._' in display_cam_name:
-                        display_cam_name = display_cam_name.split('._')[0]
+                rotation_buttons = {}
+                saved_rotation = self.config.get_int('camera_rotations', cam_name, default=0)
 
-                    cam_name_label = QLabel(display_cam_name)
-                    cam_name_label.setStyleSheet("""
-                        QLabel {
-                            font-size: 12px;
-                            color: #333;
+                for angle in [0, 90, 180, 270]:
+                    btn = QPushButton(f"{angle}°")
+                    is_selected = saved_rotation == angle
+
+                    btn.setStyleSheet(f"""
+                        QPushButton {{
+                            background-color: {'#007AFF' if is_selected else '#e0e0e0'};
+                            color: {'#FFFFFF' if is_selected else '#333'};
+                            font-size: 11px;
                             font-weight: bold;
-                            margin-top: 10px;
-                            border: none;
-                            outline: none;
-                            background: transparent;
-                        }
+                            padding: 8px 12px;
+                            border: {'4px solid #007AFF' if is_selected else '2px solid #ddd'};
+                            border-radius: 6px;
+                            min-width: 50px;
+                        }}
+                        QPushButton:hover {{
+                            border: 3px solid #007AFF;
+                        }}
+                        QPushButton:pressed {{
+                            border: 4px solid #0051d5;
+                        }}
                     """)
-                    self.camera_section.add_to_layout(cam_name_label)
 
-                    # Rotation buttons layout
-                    rotation_layout = QHBoxLayout()
-                    rotation_layout.setSpacing(8)
+                    # Factory function to properly capture loop variables
+                    def make_rotation_handler(camera_name, rotation_angle):
+                        return lambda: self.set_camera_rotation(camera_name, rotation_angle)
 
-                    rotation_buttons = {}
-                    saved_rotation = self.config.get_int('camera_rotations', cam_name, default=0)
+                    btn.clicked.connect(make_rotation_handler(cam_name, angle))
+                    rotation_buttons[angle] = btn
+                    rotation_layout.addWidget(btn)
 
-                    for angle in [0, 90, 180, 270]:
-                        btn = QPushButton(f"{angle}°")
-                        is_selected = saved_rotation == angle
-
-                        btn.setStyleSheet(f"""
-                            QPushButton {{
-                                background-color: {'#007AFF' if is_selected else '#e0e0e0'};
-                                color: {'#FFFFFF' if is_selected else '#333'};
-                                font-size: 11px;
-                                font-weight: bold;
-                                padding: 8px 12px;
-                                border: {'4px solid #007AFF' if is_selected else '2px solid #ddd'};
-                                border-radius: 6px;
-                                min-width: 50px;
-                            }}
-                            QPushButton:hover {{
-                                border: 3px solid #007AFF;
-                            }}
-                            QPushButton:pressed {{
-                                border: 4px solid #0051d5;
-                            }}
-                        """)
-
-                        # Factory function to properly capture loop variables
-                        def make_rotation_handler(camera_name, rotation_angle):
-                            return lambda: self.set_camera_rotation(camera_name, rotation_angle)
-
-                        btn.clicked.connect(make_rotation_handler(cam_name, angle))
-                        rotation_buttons[angle] = btn
-                        rotation_layout.addWidget(btn)
-
-                    self.camera_combos[cam_name] = rotation_buttons
-                    rotation_layout.addStretch()
-                    self.camera_section.add_layout(rotation_layout)
-            # Don't show "No cameras found" - cameras might just be loading
-            # Keep previous camera list visible if discovery didn't find anything yet
+                self.camera_combos[cam_name] = rotation_buttons
+                rotation_layout.addStretch()
+                layout.addLayout(rotation_layout)
+            
+            # Add stretch to push cameras to top
+            layout.addStretch()
 
     def set_camera_rotation(self, camera_name, angle):
         """Set camera rotation and update button styling"""
