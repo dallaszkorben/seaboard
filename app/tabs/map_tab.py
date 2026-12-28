@@ -34,6 +34,35 @@ from map_renderer import MapRenderer, MapCache
 
 DEFAULT_PAN_STEP_PIXELS = 16  # Default pixels moved per pan button click or unit of mouse movement
 
+# Default map center position (Malmö, Sweden)
+DEFAULT_CENTER_LAT = 56.161200
+DEFAULT_CENTER_LON = 15.586900
+
+# Global log function (injected by seaboard_pyqt5.py at module load)
+_log = None
+
+def set_log_function(log_func):
+    """Set the global log function for this module.
+
+    PURPOSE: Allow logging without circular imports
+    WHY: map_tab.py can't import directly from seaboard_pyqt5.py
+    WHEN: Called from seaboard_pyqt5.py after log() is defined
+    SERVES: Enables logging from map_tab without circular dependency
+    """
+    global _log
+    _log = log_func
+
+def log(msg):
+    """Log a message. Function must be injected via set_log_function().
+
+    PURPOSE: Wrapper for the injected log function
+    WHY: Allows graceful handling if log function isn't set yet
+    WHEN: Called from map rendering and navigation code
+    SERVES: Unified logging interface across the module
+    """
+    if _log:
+        _log(msg)
+
 
 def _find_mbtiles_path():
     """Find mbtiles file in correct location.
@@ -2669,8 +2698,12 @@ class MapTab(QWidget):
                 self.canvas.set_gps_position(lat, lon)
 
                 # Auto-center on first GPS fix
-                if (self.canvas.center_lat == 56.161200 and self.canvas.center_lon == 15.586900 and
-                    (lat != 56.1612 or lon != 15.5869)):
+                # PURPOSE: When app starts with default position, recenter on first real GPS location
+                # WHY: User wants to see where they actually are, not the default map center
+                # WHEN: Called when GPS gets its first fix and we're still at default position
+                # SERVES: Smooth transition from startup position to actual GPS location
+                if (self.canvas.center_lat == DEFAULT_CENTER_LAT and self.canvas.center_lon == DEFAULT_CENTER_LON and
+                    (lat != DEFAULT_CENTER_LAT or lon != DEFAULT_CENTER_LON)):
                     self.canvas.recenter_on_gps()
 
                 # If in FOLLOW mode, keep centered on GPS
