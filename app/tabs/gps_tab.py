@@ -27,7 +27,7 @@ logger = logging.getLogger(__name__)
 # VALUE: 1.0 seconds (1 Hz) - reduced frequency for lower CPU usage
 # WHEN: Used in GPSWorker.run() polling loop
 # SERVES: Determines how often GPS position is read and map is updated
-GPS_POLLING_INTERVAL_SECONDS = 10.0
+GPS_POLLING_INTERVAL_SECONDS = 2.0
 
 # ============================================================================
 # REMOTE GPS CONFIGURATION

@@ -124,17 +124,6 @@ def save_config(cfg):
     if not cfg.has_option("coords", "error_color"):
         cfg.set("coords", "error_color", "red")
 
-    if not cfg.has_section("route_recording"):
-        cfg.add_section("route_recording")
-    if not cfg.has_option("route_recording", "sampling_mode"):
-        cfg.set("route_recording", "sampling_mode", "distance")
-    if not cfg.has_option("route_recording", "line_color"):
-        cfg.set("route_recording", "line_color", "RED")
-    if not cfg.has_option("route_recording", "point_color"):
-        cfg.set("route_recording", "point_color", "red")
-    if not cfg.has_option("route_recording", "point_diameter"):
-        cfg.set("route_recording", "point_diameter", "8")
-
     with open(CONFIG_FILE, "w") as f:
         f.write("# seaBoard configuration\n")
         cfg.write(f)
@@ -333,12 +322,6 @@ def api_config_get():
             'nofix_color': cfg.get('coords', 'nofix_color', fallback='red'),
             'error_color': cfg.get('coords', 'error_color', fallback='red')
         },
-        'route_recording': {
-            'sampling_mode': cfg.get('route_recording', 'sampling_mode', fallback='distance'),
-            'line_color': cfg.get('route_recording', 'line_color', fallback='RED'),
-            'point_color': cfg.get('route_recording', 'point_color', fallback='red'),
-            'point_diameter': cfg.getint('route_recording', 'point_diameter', fallback=8)
-        },
         'camera_rotations': camera_rotations
     })
 
@@ -366,12 +349,6 @@ def api_config_set():
         for key in ['fix_color', 'nofix_color', 'error_color']:
             if key in data['coords']:
                 cfg.set('coords', key, data['coords'][key])
-    
-    # Update route recording settings
-    if 'route_recording' in data:
-        for key in ['sampling_mode', 'line_color', 'point_color', 'point_diameter']:
-            if key in data['route_recording']:
-                cfg.set('route_recording', key, str(data['route_recording'][key]))
     
     # Update camera rotations (per-camera)
     if 'camera_rotations' in data:

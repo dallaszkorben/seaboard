@@ -79,12 +79,12 @@ def generate_map_html(coordinates, route_info=None, config=None):
     
     if config:
         try:
-            # Try route_recording section first, then fall back to general settings
+            # Get recording settings from [map] section
             try:
-                point_color = config.get('route_recording', 'point_color', fallback='red').lower()
-                point_diameter = config.getint('route_recording', 'point_diameter', fallback=8)
+                point_color = config.get('map', 'recording_color', fallback='red').lower()
+                point_diameter = config.getint('map', 'position_radius', fallback=8)
             except:
-                # Fall back to checking other sections if available
+                # Fall back to defaults if section missing
                 pass
         except:
             pass

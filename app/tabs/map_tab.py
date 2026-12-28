@@ -66,7 +66,7 @@ ZOOM_LEVEL_GENERATE_LOWEST_LEVEL = 8
 # WHEN: Combined with DB zoom levels to calculate AVAILABLE_ZOOMS
 # SERVES: Allows configurable upper zoom boundary
 # NOTE: If this value is HIGHER than DB maximum, DB maximum is used instead (no upscaling beyond DB max)
-ZOOM_LEVEL_GENERATE_HIGHEST_LEVEL = 16
+ZOOM_LEVEL_GENERATE_HIGHEST_LEVEL = 18
 
 # ============================================================================
 # DEFAULT GPS POSITION (Used as fallback until first GPS fix)
@@ -646,11 +646,70 @@ class MapCanvas(QGraphicsView):
         PURPOSE: Fetch map tiles and display them on screen
         STEPS:
           1. Get current map state (zoom, center lat/lon)
-          2. Render tiles via self.renderer.render_map_canvas()
-          3. Convert PIL Image to Qt QPixmap
-          4. Display on screen
+          2. Fetch visible paths from database
+          3. Fetch current recording points from parent_map_tab
+          4. Render tiles via self.renderer.render_map_canvas()
+          5. Convert PIL Image to Qt QPixmap
+          6. Display on screen
         """
         try:
+            # Fetch visible paths from database if parent_map_tab is available
+            visible_paths = None
+            if hasattr(self, 'parent_map_tab') and self.parent_map_tab:
+                try:
+                    db = self.parent_map_tab.db
+                    if db and db.connection:
+                        # Query visible paths from database
+                        cursor = db.connection.cursor()
+                        cursor.execute("""
+                            SELECT path_id, color FROM paths WHERE is_visible = 1
+                        """)
+                        visible_path_records = cursor.fetchall()
+
+                        visible_paths = []
+                        for path_id, color in visible_path_records:
+                            cursor.execute("""
+                                SELECT latitude, longitude FROM path_points
+                                WHERE path_id = ?
+                                ORDER BY sequence ASC
+                            """, (path_id,))
+                            points = cursor.fetchall()
+                            if points:
+                                visible_paths.append({
+                                    'path_id': path_id,
+                                    'color': color,
+                                    'points': points
+                                })
+                except Exception as e:
+                    logger.error(f"Error fetching visible paths: {e}")
+                    visible_paths = None
+
+            # Fetch current recording points if recording is active
+            recording_points = None
+            recording_color = 'RED'
+            recording_point_diameter = 8
+            recording_line_width = 3
+            position_font_size = 8
+            if hasattr(self, 'parent_map_tab') and self.parent_map_tab:
+                if self.parent_map_tab.is_recording:
+                    recording_points = self.parent_map_tab.current_recording_points
+                    recording_color = self.parent_map_tab.current_recording_color
+                # Read position_radius from config (used for recording point circles)
+                try:
+                    recording_point_diameter = self.parent_map_tab.config.get_int('map', 'position_radius', default=8)
+                except:
+                    recording_point_diameter = 8
+                # Read path_width from config (used for recording lines)
+                try:
+                    recording_line_width = self.parent_map_tab.config.get_int('map', 'path_width', default=3)
+                except:
+                    recording_line_width = 3
+                # Read position_font_size from config (used for sequence numbers)
+                try:
+                    position_font_size = self.parent_map_tab.config.get_int('map', 'position_font_size', default=8)
+                except:
+                    position_font_size = 8
+
             # Step 1: Render tiles to PIL Image
             canvas = self.renderer.render_map_canvas(
                 zoom=self.zoom,
@@ -659,7 +718,13 @@ class MapCanvas(QGraphicsView):
                 canvas_width=self.canvas_width,
                 canvas_height=self.canvas_height,
                 gps_lat=self.gps_lat,
-                gps_lon=self.gps_lon
+                gps_lon=self.gps_lon,
+                visible_paths=visible_paths,
+                recording_points=recording_points,
+                recording_color=recording_color,
+                recording_point_diameter=recording_point_diameter,
+                recording_line_width=recording_line_width,
+                position_font_size=position_font_size
             )
 
             # Step 2: Convert PIL Image to Qt QPixmap
@@ -1480,7 +1545,7 @@ class MapRenderer:
     def render_map_canvas(self, zoom, center_lat, center_lon, canvas_width, canvas_height,
                          gps_lat=None, gps_lon=None, route_points=None, route_color='RED', route_width=2,
                          visible_paths=None, recording_points=None, recording_color='RED',
-                         recording_point_diameter=8):
+                         recording_point_diameter=8, recording_line_width=3, position_font_size=8):
         """
         Render map by compositing tiles from MBTiles.
 
@@ -1519,12 +1584,20 @@ class MapRenderer:
         # Draw all visible recorded paths from database
         if visible_paths:
             draw = ImageDraw.Draw(canvas)
+            
+            # Get line width from config [map] section (default 1)
+            visible_path_width = 1
+            try:
+                if hasattr(self, 'parent_map_tab') and self.parent_map_tab:
+                    visible_path_width = self.parent_map_tab.config.get_int('map', 'path_width', default=1)
+            except:
+                pass
 
             for path_data in visible_paths:
                 points = path_data.get('points', [])
                 color = path_data.get('color', 'RED')
                 path_color_rgb = self._color_name_to_rgb(color)
-                line_width = 2  # Fixed width for saved paths
+                line_width = visible_path_width  # Use config value for all paths
 
                 # Draw lines with black border (outer) and colored inner line
                 prev_px, prev_py = None, None
@@ -1565,13 +1638,8 @@ class MapRenderer:
             draw = ImageDraw.Draw(canvas)
             recording_color_rgb = self._color_name_to_rgb(recording_color)
 
-            # Get line width from config (default 3)
-            line_width = 3
-            try:
-                if hasattr(self, 'parent_map_tab') and self.parent_map_tab:
-                    line_width = self.parent_map_tab.config.get_int('route_recording', 'line_width', default=3)
-            except:
-                pass
+            # Use recording_line_width parameter passed from caller
+            line_width = recording_line_width
 
             # Draw lines connecting points with black border
             prev_px, prev_py = None, None
@@ -1591,16 +1659,8 @@ class MapRenderer:
                 prev_px, prev_py = px, py
 
             # Draw filled circles at each point with sequence number
-            # Use position_radius from config for circle size
-            try:
-                if hasattr(self, 'parent_map_tab') and self.parent_map_tab:
-                    position_radius = self.parent_map_tab.config.get_int('map', 'position_radius', default=7)
-                else:
-                    position_radius = 7
-            except:
-                position_radius = 7
-
-            radius = position_radius
+            # Use recording_point_diameter parameter for circle size
+            radius = recording_point_diameter
             for idx, (lat, lon) in enumerate(recording_points, start=1):
                 point_x, point_y = WebMercator.lat_lon_to_world(lat, lon, zoom)
                 px = (point_x - center_x) + canvas_width / 2
@@ -1616,8 +1676,13 @@ class MapRenderer:
 
                 # Draw sequence number inside the circle
                 sequence_text = str(idx)
-                # Use default font (PIL's built-in font)
-                font = None  # Use default PIL font
+                # Load font with configurable size
+                try:
+                    from PIL import ImageFont
+                    font = ImageFont.load_default(size=position_font_size)
+                except:
+                    # Fallback if font loading fails
+                    font = None
 
                 # Calculate text position (centered in circle)
                 try:
@@ -2286,11 +2351,10 @@ class MapTab(QWidget):
             # Generate path name from current time: YYYY-mm-ddTHH:MM:SS
             path_name = datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
 
-            # Get recording settings from config
-            line_color = self.config.get_str('route_recording', 'line_color', default='RED')
-            line_width = self.config.get_int('route_recording', 'line_width', default=3)
-            point_diameter = self.config.get_int('route_recording', 'point_diameter', default=8)
-            point_color = self.config.get_str('route_recording', 'point_color', default='red')
+            # Get recording settings from [map] section of config
+            line_color = self.config.get_str('map', 'recording_color', default='RED')
+            line_width = self.config.get_int('map', 'path_width', default=3)
+            point_color = self.config.get_str('map', 'recording_color', default='red')
 
             # Get time-based sampling interval (e.g., "15s" -> 15 seconds)
             time_sampling_str = self.config.get_str('map', 'time_based_sampling', default='15s')

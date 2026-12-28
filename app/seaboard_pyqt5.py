@@ -1088,14 +1088,14 @@ class SeeBoardApp(QMainWindow):
         logger.info("[APP] Loading config...")
         config_dir = os.path.expanduser("~/.seaboard")
         os.makedirs(config_dir, exist_ok=True)
-        config_file = os.path.join(config_dir, "see_board.cfg")
+        config_file = os.path.join(config_dir, "seaboard.cfg")
         config = ConfigParser()
         config.read(config_file)
 
         # Create centralized config loader
         logger.info("[APP] Creating ConfigLoader...")
         self.config = ConfigLoader(config)
-        self.config.ensure_sections(['gps', 'coords', 'route_recording', 'camera_rotations', 'cam', 'map', 'database'])
+        self.config.ensure_sections(['gps', 'coords', 'camera_rotations', 'cam', 'map', 'database'])
 
         # Initialize route recorder BEFORE creating tabs (PathsTab needs it)
         logger.info("[APP] Initializing route recorder...")
