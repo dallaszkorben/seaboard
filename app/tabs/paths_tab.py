@@ -110,8 +110,28 @@ class PathsTab(QWidget):
         scroll.setStyleSheet("""
             QScrollArea {
                 background-color: #f5f5f5;
-                border: 1px solid #ddd;
-                border-radius: 4px;
+                border: none;
+            }
+            QScrollBar:vertical {
+                border: none;
+                background-color: #f5f5f5;
+                width: 20px;
+                margin: 0px;
+            }
+            QScrollBar::handle:vertical {
+                background-color: #007AFF;
+                border: 1px solid #0051d5;
+                border-radius: 8px;
+                min-height: 30px;
+                margin: 3px 2px;
+            }
+            QScrollBar::handle:vertical:hover {
+                background-color: #0051d5;
+                border: 1px solid #003d9e;
+            }
+            QScrollBar::handle:vertical:pressed {
+                background-color: #003d9e;
+                border: 1px solid #002570;
             }
         """)
         
