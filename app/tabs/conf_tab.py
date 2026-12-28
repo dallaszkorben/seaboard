@@ -36,7 +36,6 @@ from PyQt5.QtGui import QFont
 # WHEN: During ConfTab initialization
 # SERVES: Provides backend functionality to configuration UI
 import cam_discovery
-import gps_core
 
 from .utils import SLIDER_STYLESHEET, _get_slider_multiplier, CollapsibleSection
 
@@ -1311,7 +1310,6 @@ class ConfTab(QWidget):
         """Save configuration to file (called on every change)"""
         # DMS decimals
         self.config.set_value('gps', 'show_dms_decimals', str(self.dms_checkbox.isChecked()))
-        gps_core.SHOW_DMS_DECIMALS = self.dms_checkbox.isChecked()
         
         # Coordinate font size (divide by multiplier)
         self.config.set_value('gps', 'coord_font_size', str(self.font_size_slider.value() // _get_slider_multiplier(60, 120)))

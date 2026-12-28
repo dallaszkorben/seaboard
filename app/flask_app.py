@@ -13,7 +13,6 @@ sys.path.insert(0, os.path.dirname(__file__))
 
 from route_database import RouteDatabase
 from route_recorder import RouteRecorder
-import gps_core
 
 app = Flask(__name__, 
     template_folder=os.path.join(os.path.dirname(__file__), '..', 'templates'),

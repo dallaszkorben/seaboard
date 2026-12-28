@@ -13,25 +13,8 @@ from datetime import datetime
 import io
 import math
 import tempfile
-
-# Setup logging to file immediately
-# Create .seaboard directory if it doesn't exist
-_seaboard_dir = os.path.expanduser('~/.seaboard')
-os.makedirs(_seaboard_dir, exist_ok=True)
-LOG_FILE = os.path.join(_seaboard_dir, 'seaboard.log')
-
-def log(msg):
-    timestamp = datetime.now().strftime('%H:%M:%S.%f')[:-3]
-    log_msg = f"[{timestamp}] {msg}\n"
-    print(log_msg.strip(), flush=True)  # Also to stdout
-    try:
-        with open(LOG_FILE, 'a') as f:
-            f.write(log_msg)
-            f.flush()  # Ensure immediate write
-    except:
-        pass
-
-log("=== SEABOARD STARTING ===")
+from logger_config import setup_logging
+import logging
 
 # ============================================================================
 # CONFIGURATION CONSTANTS
@@ -59,7 +42,6 @@ from PyQt5.QtGui import QFont, QColor, QImage, QPixmap, QPalette, QPen
 from PIL import Image, ImageDraw
 
 # Backend imports
-import gps_core
 import cam_discovery
 import map_generator
 import route_recorder as route_recorder_module
@@ -78,9 +60,10 @@ from camera_manager import start_new_cameras, stop_all_cameras, pause_all_camera
 
 # Inject log function into map_tab to avoid circular imports
 from tabs import map_tab
-map_tab.set_log_function(log)
 
-log("PyQt5 and backend imports OK")
+logger = logging.getLogger(__name__)
+
+logger.info("PyQt5 and backend imports OK")
 
 # ============================================================================
 # CUSTOM TAB BAR - Dynamic sizing to content
@@ -1099,10 +1082,10 @@ class SeeBoardApp(QMainWindow):
 
     def __init__(self):
         super().__init__()
-        log("[APP] SeeBoardApp.__init__ starting")
+        logger.info("[APP] SeeBoardApp.__init__ starting")
 
         # Load config from ~/.seaboard/see_board.cfg
-        log("[APP] Loading config...")
+        logger.info("[APP] Loading config...")
         config_dir = os.path.expanduser("~/.seaboard")
         os.makedirs(config_dir, exist_ok=True)
         config_file = os.path.join(config_dir, "see_board.cfg")
@@ -1110,19 +1093,19 @@ class SeeBoardApp(QMainWindow):
         config.read(config_file)
 
         # Create centralized config loader
-        log("[APP] Creating ConfigLoader...")
+        logger.info("[APP] Creating ConfigLoader...")
         self.config = ConfigLoader(config)
         self.config.ensure_sections(['gps', 'coords', 'route_recording', 'camera_rotations', 'cam', 'map', 'database'])
 
         # Initialize route recorder BEFORE creating tabs (PathsTab needs it)
-        log("[APP] Initializing route recorder...")
+        logger.info("[APP] Initializing route recorder...")
         init_route_recorder(self.config)
 
-        log("[APP] Setting window title...")
+        logger.info("[APP] Setting window title...")
         self.setWindowTitle("seaBoard - GPS & Camera Dashboard")
 
         # Get screen dimensions
-        log("[APP] Getting screen dimensions...")
+        logger.info("[APP] Getting screen dimensions...")
         from PyQt5.QtWidgets import QApplication
         from PyQt5.QtCore import QRect
         screen = QApplication.primaryScreen()
@@ -1130,24 +1113,24 @@ class SeeBoardApp(QMainWindow):
         self.screen_width = screen_geom.width()
         self.screen_height = screen_geom.height()
 
-        log(f"[APP] Screen: {self.screen_width}x{self.screen_height}")
+        logger.info(f"[APP] Screen: {self.screen_width}x{self.screen_height}")
 
         # Calculate scale factor based on screen height (720 is our base)
         self.scale_factor = self.screen_height / 720.0
 
         # IMPORTANT: Set geometry BEFORE showing - this ensures window starts at correct size
-        log("[APP] Setting geometry...")
+        logger.info("[APP] Setting geometry...")
         self.setGeometry(QRect(0, 0, self.screen_width, self.screen_height))
 
         # Now show fullscreen
-        log("[APP] Showing fullscreen...")
+        logger.info("[APP] Showing fullscreen...")
         self.showFullScreen()
 
         # Override any window manager attempts to resize
         self.setMinimumSize(self.screen_width, self.screen_height)
         self.setMaximumSize(self.screen_width, self.screen_height)
 
-        log("[APP] About to create tabs...")
+        logger.info("[APP] About to create tabs...")
 
         # Create tabs (pass ConfigLoader and scale factor to all tabs)
         self.tabs = QTabWidget()
@@ -1160,26 +1143,26 @@ class SeeBoardApp(QMainWindow):
         self.tabs.setTabBar(custom_tab_bar)
 
         try:
-            log(f"[APP] Creating InfoTab...")
+            logger.info(f"[APP] Creating InfoTab...")
             self.info_tab = InfoTab(self.scale_factor)
-            log(f"[APP] Creating GPSTab...")
+            logger.info(f"[APP] Creating GPSTab...")
             self.gps_tab = GPSTab(self.config, self.scale_factor)
-            log(f"[APP] Creating MapTab...")
+            logger.info(f"[APP] Creating MapTab...")
             self.map_tab = MapTab(self.config, self.scale_factor, global_route_recorder)  # Save reference BEFORE adding to tabs
-            log(f"[APP] map_tab saved: {self.map_tab}")
-            log(f"[APP] Creating PathsTab...")
+            logger.info(f"[APP] map_tab saved: {self.map_tab}")
+            logger.info(f"[APP] Creating PathsTab...")
             self.paths_tab = PathsTab(self.config, self, self.scale_factor, global_route_recorder)
-            log(f"[APP] Creating CamTab...")
+            logger.info(f"[APP] Creating CamTab...")
             self.cam_tab = CamTab(self.config, self.scale_factor)
-            log(f"[APP] Creating ConfTab...")
+            logger.info(f"[APP] Creating ConfTab...")
             self.conf_tab = ConfTab(self.config, self, self.scale_factor)
-            log(f"[APP] Creating ExitTab...")
+            logger.info(f"[APP] Creating ExitTab...")
             self.exit_tab = ExitTab(self, self.scale_factor)
-            log(f"[APP] All tabs created successfully")
+            logger.info(f"[APP] All tabs created successfully")
         except Exception as e:
-            log(f"[APP] ERROR creating tabs: {e}")
+            logger.info(f"[APP] ERROR creating tabs: {e}")
             import traceback
-            log(traceback.format_exc())
+            logger.error(traceback.format_exc())
             raise
 
         # Add tabs in order: Info first (hamburger menu), then all other tabs
@@ -1202,9 +1185,9 @@ class SeeBoardApp(QMainWindow):
 
         # IMPORTANT: Connect GPS updates from GPSTab to MapTab
         # GPSTab creates the GPS worker, so we need to forward updates to MapTab
-        log(f"[APP] Linking gps_tab GPS to map_tab...")
+        logger.info(f"[APP] Linking gps_tab GPS to map_tab...")
         self.gps_tab.map_tab_reference = self.map_tab
-        log(f"[APP] gps_tab.map_tab_reference set to {self.map_tab}")
+        logger.info(f"[APP] gps_tab.map_tab_reference set to {self.map_tab}")
 
         # Style tabs for touchscreen - simple and proper
         tab_padding = int(6 * self.scale_factor)
@@ -1278,21 +1261,16 @@ class SeeBoardApp(QMainWindow):
 
     def _start_backend_services(self):
         """Start backend services after UI is displayed"""
-        print("[APP] Starting backend services...")
-        try:
-            gps_core.start_background_reader()
-        except Exception as e:
-            print(f"[APP] Error starting GPS: {e}")
-
+        logger.info("[APP] Starting backend services...")
         try:
             cam_discovery.start()
         except Exception as e:
-            print(f"[APP] Error starting cam discovery: {e}")
+            logger.error(f"[APP] Error starting cam discovery: {e}")
 
         try:
             start_new_cameras()
-        except Exception:
-            pass
+        except Exception as e:
+            logger.error(f"[APP] Error starting cameras: {e}")
 
     def on_tab_changed(self, index):
         """Handle tab change - implement camera pause/resume optimization.
@@ -1365,10 +1343,6 @@ class SeeBoardApp(QMainWindow):
         print("[APP] Shutting down...")
         stop_all_cameras()
         try:
-            gps_core.stop_background_reader()
-        except:
-            pass
-        try:
             cam_discovery.stop()
         except:
             pass
@@ -1377,28 +1351,31 @@ class SeeBoardApp(QMainWindow):
             self.gps_tab.gps_worker.wait(1000)
         except:
             pass
-        print("[APP] Shutdown complete")
+        logger.info("[APP] Shutdown complete")
         event.accept()
 
 
 def main():
-    log("main() starting")
+    # Setup logging - must be first
+    setup_logging()
+    
+    logger.info("main() starting")
     try:
-        log("Creating QApplication...")
+        logger.info("Creating QApplication...")
         app = QApplication(sys.argv)
-        log("Creating SeeBoardApp window...")
+        logger.info("Creating SeeBoardApp window...")
         window = SeeBoardApp()
-        log("Showing window...")
+        logger.info("Showing window...")
         window.show()
-        log("Running exec loop...")
+        logger.info("Running exec loop...")
         sys.exit(app.exec_())
     except Exception as e:
-        log(f"ERROR in main: {e}")
+        logger.error(f"ERROR in main: {e}")
         import traceback
-        log(traceback.format_exc())
+        logger.error(traceback.format_exc())
         sys.exit(1)
 
 
 if __name__ == '__main__':
-    log("Script entry point")
+    logger.info("Script entry point")
     main()

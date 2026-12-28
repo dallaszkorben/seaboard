@@ -23,8 +23,10 @@ from pathlib import Path
 import threading
 import math
 import sqlite3
+import logging
 
-import gps_core
+logger = logging.getLogger(__name__)
+
 import map_generator
 from map_renderer import MapCache
 
@@ -144,34 +146,6 @@ BUTTON_OVERLAY_SIZE = 50
 # WHEN: Used as timer interval when route recording is active
 # SERVES: GPS path sampling rate during recording
 RECORDING_TIME_INTERVAL_SECONDS = 15
-
-# Global log function (injected by seaboard_pyqt5.py at module load)
-_log = None
-
-def set_log_function(log_func):
-    """Set the global log function for this module.
-
-    PURPOSE: Allow logging without circular imports
-    WHY: map_tab.py can't import directly from seaboard_pyqt5.py
-    WHEN: Called from seaboard_pyqt5.py after log() is defined
-    SERVES: Enables logging from map_tab without circular dependency
-    """
-    global _log
-    _log = log_func
-
-def log(msg):
-    """Log a message. Function must be injected via set_log_function().
-
-    PURPOSE: Wrapper for the injected log function
-    WHY: Allows graceful handling if log function isn't set yet
-    WHEN: Called from map rendering and navigation code
-    SERVES: Unified logging interface across the module
-    """
-    if _log:
-        _log(msg)
-
-
-
 
 def _find_mbtiles_path():
     """Find mbtiles file in correct location.
@@ -337,13 +311,13 @@ class MapCanvas(QGraphicsView):
         db_zooms = sorted(self.available_zoom_levels_in_db) if self.available_zoom_levels_in_db else []
 
         if not db_zooms:
-            log("[MAP] WARNING: No zoom levels found in MBTiles database!")
+            logger.info("[MAP] WARNING: No zoom levels found in MBTiles database!")
             return [12]  # Fallback default
 
         # CASE 1: No zoom generation - return only database levels
         # ───────────────────────────────────────────────────────
         if not ZOOM_LEVEL_GENERATE_MISSING_INNER_LEVELS:
-            log(f"[MAP] Zoom levels: DATABASE ONLY = {db_zooms}")
+            logger.info(f"[MAP] Zoom levels: DATABASE ONLY = {db_zooms}")
             return db_zooms
 
         # CASE 2: Generate missing levels - determine effective bounds
@@ -371,7 +345,7 @@ class MapCanvas(QGraphicsView):
         # Generate continuous range and fill gaps with overzoom
         available_zooms = list(range(effective_min, effective_max + 1))
 
-        log(f"[MAP] Zoom levels: Generated (DB={db_zooms}, config_min={ZOOM_LEVEL_GENERATE_LOWEST_LEVEL}, "
+        logger.info(f"[MAP] Zoom levels: Generated (DB={db_zooms}, config_min={ZOOM_LEVEL_GENERATE_LOWEST_LEVEL}, "
             f"config_max={ZOOM_LEVEL_GENERATE_HIGHEST_LEVEL}, effective_range=[{effective_min}-{effective_max}]) = {available_zooms}")
 
         return available_zooms
@@ -702,7 +676,7 @@ class MapCanvas(QGraphicsView):
                 self._pixmap_item.setPixmap(pixmap)
 
         except Exception as e:
-            log(f"[RENDER ERROR] {e}")
+            logger.error(f"[RENDER ERROR] {e}")
 
     def pan_by(self, pixel_dx, pixel_dy):
         """Pan the map by moving its center position.
@@ -1805,23 +1779,11 @@ class MapViewerWindow(QMainWindow):
 
         layout.addLayout(button_layout)
 
-        # GPS receiver thread
-        self.gps_receiver = GPSReceiver()
-        self.gps_receiver.position_updated.connect(self.on_gps_position_updated)
-        self.gps_receiver.start()
-
-        # Timer to update info label
+        # GPS receiver is now handled by GPSTab via GPSWorker
+        # Map will receive updates via on_gps_update() signal from GPSTab
         self.timer = QTimer()
         self.timer.timeout.connect(self.update_info)
         self.timer.start(1000)
-
-    def on_gps_position_updated(self, data):
-        """Handle GPS position update."""
-        if data.get('status') == 'fix':
-            lat = data.get('lat')
-            lon = data.get('lon')
-            if lat is not None and lon is not None:
-                self.canvas.set_gps_position(lat, lon)
 
     def update_info(self):
         """Update info label with current map state."""
@@ -2260,7 +2222,7 @@ class MapTab(QWidget):
 
         PURPOSE: Update map position when GPS location changes
         WHY: User needs real-time map tracking of their boat position
-        WHEN: Called by GPS worker at ~2 Hz (every 500ms)
+        WHEN: Called by GPS worker at ~1 Hz (every 1 second)
         SERVES: Keeps map centered on current GPS location
 
         PHASE 1 (CURRENT): Direct render on GPS update (no throttling)
@@ -2273,6 +2235,7 @@ class MapTab(QWidget):
         - Render at max 2 FPS (500ms throttle)
         - Batch multiple GPS positions into single render
         """
+        logger.debug(f"Map received GPS update: lat={gps_data.get('lat')}, lon={gps_data.get('lon')}")
         if not self.canvas:
             return
 

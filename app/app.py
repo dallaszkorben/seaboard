@@ -18,8 +18,6 @@ from flask import Flask, render_template, jsonify, request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 # Import core modules (unchanged from tkinter version)
-from gps_core import open_serial, close, get_latest, _dd_to_dms
-import gps_core
 from route_database import RouteDatabase
 from route_recorder import RouteRecorder
 from map_generator import generate_map_html
@@ -38,7 +36,6 @@ atexit.register(cam_discovery.stop)
 
 # Start GPS reading in background
 open_serial()
-gps_core.start_background_reader()
 
 # Start camera discovery in background
 cam_discovery.start()
@@ -146,7 +143,6 @@ def save_config(cfg):
 # Load config at startup
 config = load_config()
 save_config(config)
-gps_core.SHOW_DMS_DECIMALS = config.getboolean("gps", "show_dms_decimals", fallback=False)
 
 # ─── Page Routes ───
 
@@ -359,7 +355,6 @@ def api_config_set():
         if 'show_dms_decimals' in data['gps']:
             cfg.set('gps', 'show_dms_decimals', 
                    str(data['gps']['show_dms_decimals']))
-            gps_core.SHOW_DMS_DECIMALS = data['gps']['show_dms_decimals']
     
     # Update camera settings
     if 'cam' in data:
