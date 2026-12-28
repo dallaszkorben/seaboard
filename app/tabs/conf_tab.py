@@ -167,22 +167,19 @@ class ConfTab(QWidget):
                 border: 1px solid #002570;
             }
             QScrollBar::up-arrow:vertical {
-                border: none;
-                background: none;
+                width: 0px;
+                height: 0px;
             }
             QScrollBar::down-arrow:vertical {
-                border: none;
-                background: none;
+                width: 0px;
+                height: 0px;
             }
             QScrollBar::add-line:vertical {
-                border: none;
-                background: none;
                 height: 0px;
             }
             QScrollBar::sub-line:vertical {
-                border: none;
-                background: none;
                 height: 0px;
+            }
             }
         """)
         scroll_widget = QWidget()

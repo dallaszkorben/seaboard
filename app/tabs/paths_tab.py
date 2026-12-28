@@ -104,7 +104,7 @@ class PathsTab(QWidget):
         title.setStyleSheet("font-size: 14px; font-weight: bold;")
         layout.addWidget(title)
         
-        # Paths list with scroll area
+        # Paths list with scroll area - should expand to fill available space
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setStyleSheet("""
@@ -133,6 +133,20 @@ class PathsTab(QWidget):
                 background-color: #003d9e;
                 border: 1px solid #002570;
             }
+            QScrollBar::up-arrow:vertical {
+                width: 0px;
+                height: 0px;
+            }
+            QScrollBar::down-arrow:vertical {
+                width: 0px;
+                height: 0px;
+            }
+            QScrollBar::add-line:vertical {
+                height: 0px;
+            }
+            QScrollBar::sub-line:vertical {
+                height: 0px;
+            }
         """)
         
         self.paths_container = QWidget()
@@ -141,9 +155,8 @@ class PathsTab(QWidget):
         self.paths_layout.setSpacing(5)
         self.paths_container.setLayout(self.paths_layout)
         scroll.setWidget(self.paths_container)
-        layout.addWidget(scroll)
+        layout.addWidget(scroll, 1)  # Stretch factor 1 to expand
         
-        layout.addStretch()
         self.setLayout(layout)
         
         # Load paths on startup
