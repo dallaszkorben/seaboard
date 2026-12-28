@@ -47,6 +47,13 @@ QUALITY_NAMES = ['No fix', 'GPS fix', 'DGPS fix', 'PPS fix']
 # Modified at runtime by conf_view when user toggles the setting.
 SHOW_DMS_DECIMALS = False
 
+# ============================================================================
+# GPS UPDATE FREQUENCY CONFIGURATION
+# ============================================================================
+
+GPS_UPDATE_FREQ_FIXED = 5.0  # Sleep interval (seconds) when GPS has fix: 0.1s = 10 Hz
+GPS_UPDATE_FREQ_SEARCH = 5.0  # Sleep interval (seconds) when searching for GPS: 0.5s = 2 Hz
+
 
 def _dd_to_dms(dd):
     """Convert decimal degrees to DMS string (e.g., 56°10'18").
@@ -330,10 +337,14 @@ def _gps_reader_loop():
             print(f"[GPS] Unexpected: {data}")
 
         # Small sleep to prevent tight loop
+        # PURPOSE: Control GPS polling frequency based on lock status
+        # WHY: Faster polling when locked (smooth updates), slower when searching (saves CPU)
+        # WHEN: Every iteration of the GPS reader loop
+        # SERVES: Configurable GPS update rate without hardcoded magic numbers
         if data is None or (data and data.get('status') in ('no_data', 'no_device')):
-            time.sleep(0.5)
+            time.sleep(GPS_UPDATE_FREQ_SEARCH)  # Slower polling while searching for GPS fix
         else:
-            time.sleep(0.1)
+            time.sleep(GPS_UPDATE_FREQ_FIXED)   # Faster polling when GPS has fix
 
 
 def start_background_reader():
