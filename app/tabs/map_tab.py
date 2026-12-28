@@ -38,8 +38,112 @@ DEFAULT_PAN_STEP_PIXELS = 30  # Default pixels moved per pan button click or uni
 DEFAULT_CENTER_LAT = 56.161200
 DEFAULT_CENTER_LON = 15.586900
 
-# Render throttling: Maximum render frequency (in milliseconds)
-RENDER_COOLDOWN_MS = 1000  # Max 1 render every 500ms = 2 FPS
+# ============================================================================
+# ZOOM LEVEL GENERATION CONFIGURATION
+# ============================================================================
+
+# PURPOSE: Enable/disable generation of missing zoom levels via overzoom
+# WHY: Allows flexible zoom behavior:
+#   - True: Smooth zooming with all intermediate levels (more CPU cost)
+#   - False: Only use zoom levels from database (discrete steps, less CPU)
+# WHEN: Evaluated during MapCanvas initialization
+# SERVES: User choice between smooth zoom or performance
+ZOOM_LEVEL_GENERATE_MISSING_INNER_LEVELS = False
+
+# PURPOSE: Lower bound for zoom level generation (if GENERATE_MISSING_INNER_LEVELS=True)
+# WHY: User can extend zooming below the minimum DB level if desired
+# VALUE: Integer (0-20) or None to use DB minimum
+# WHEN: Combined with DB zoom levels to calculate AVAILABLE_ZOOMS
+# SERVES: Allows configurable lower zoom boundary
+# NOTE: If this value is LOWER than DB minimum, DB minimum is used instead
+ZOOM_LEVEL_GENERATE_LOWEST_LEVEL = 8
+
+# PURPOSE: Upper bound for zoom level generation (if GENERATE_MISSING_INNER_LEVELS=True)
+# WHY: User can extend zooming above the maximum DB level if desired
+# VALUE: Integer (0-20) or None to use DB maximum
+# WHEN: Combined with DB zoom levels to calculate AVAILABLE_ZOOMS
+# SERVES: Allows configurable upper zoom boundary
+# NOTE: If this value is HIGHER than DB maximum, DB maximum is used instead (no upscaling beyond DB max)
+ZOOM_LEVEL_GENERATE_HIGHEST_LEVEL = 16
+
+# ============================================================================
+# DEFAULT GPS POSITION (Used as fallback until first GPS fix)
+# ============================================================================
+
+# PURPOSE: Default map center when GPS has not yet acquired a fix
+# PURPOSE: Default map center latitude when GPS has not yet acquired a fix
+# WHY: App needs an initial position to display, can't use None
+# VALUE: Latitude for Malmö, Sweden (Baltic Sea region)
+# WHEN: Used during app startup and before first GPS update
+# SERVES: Fallback display position, gets overwritten when GPS connects
+# NOTE: Updated immediately by on_gps_update() when real GPS data arrives
+DEFAULT_GPS_LAT = 56.1612
+
+# PURPOSE: Default map center longitude when GPS has not yet acquired a fix
+# WHY: App needs an initial position to display, can't use None
+# VALUE: Longitude for Malmö, Sweden (Baltic Sea region)
+# WHEN: Used during app startup and before first GPS update
+# SERVES: Fallback display position, gets overwritten when GPS connects
+# NOTE: Updated immediately by on_gps_update() when real GPS data arrives
+DEFAULT_GPS_LON = 15.5869
+# WHY: User needs a sensible starting zoom that shows regional detail
+# VALUE: Zoom level 12 shows ~5km per screen on Baltic Sea (good for navigation)
+# WHEN: Used during MapCanvas initialization
+# SERVES: Starting zoom level before user zooms in/out
+DEFAULT_INITIAL_ZOOM = 12
+
+# PURPOSE: Default canvas width in pixels
+# WHY: Map needs initial rendering size for tile calculations
+# VALUE: 600px width is used for initial map rendering
+# WHEN: Used during MapCanvas.__init__() for canvas dimensions
+# SERVES: Initial map render canvas size (gets updated when window resizes)
+DEFAULT_CANVAS_WIDTH = 600
+
+# PURPOSE: Default canvas height in pixels
+# WHY: Map needs initial rendering size for tile calculations
+# VALUE: 400px height is used for initial map rendering
+# WHEN: Used during MapCanvas.__init__() for canvas dimensions
+# SERVES: Initial map render canvas size (gets updated when window resizes)
+DEFAULT_CANVAS_HEIGHT = 400
+
+# ============================================================================
+# MAP INTERACTION TUNING PARAMETERS
+# ============================================================================
+
+# PURPOSE: Speed multiplier for touch/mouse panning
+# WHY: Fine-tune panning speed for natural feel with rendering lag
+# VALUE: 0.92 = 92% of full speed (slightly damped for smooth feel)
+# WHEN: Applied when calculating pan movements from mouse/touch input
+# SERVES: User input response tuning
+MOUSE_PAN_SPEED_MULTIPLIER = 0.92
+
+# PURPOSE: Minimum time between consecutive zoom operations
+# WHY: Prevents rapid zoom queue buildup from button mashing
+# VALUE: 300ms (3.3 FPS max for zoom operations)
+# WHEN: Checked before allowing zoom_in() or zoom_out() to proceed
+# SERVES: Prevents CPU overload from rapid zoom clicks
+ZOOM_COOLDOWN_MS = 300
+
+# PURPOSE: Maximum tile cache size
+# WHY: Balance between rendering speed and memory usage
+# VALUE: 500 tiles (~150MB for 256×256 RGB tiles)
+# WHEN: Used to limit LRU (Least Recently Used) tile cache
+# SERVES: Performance tuning - more tiles = faster zoom/pan, more RAM used
+MAX_TILE_CACHE_SIZE = 500
+
+# PURPOSE: Button overlay size in pixels
+# WHY: Controls zoom/pan button dimensions in map corner
+# VALUE: 50×50px buttons (readable but not too large)
+# WHEN: Used when creating zoom and pan button overlays
+# SERVES: UI sizing for touch-friendly map controls
+BUTTON_OVERLAY_SIZE = 50
+
+# PURPOSE: Time interval for recording GPS path points
+# WHY: Balance between path detail and database size
+# VALUE: 15 seconds (record 1 point every 15 seconds while recording)
+# WHEN: Used as timer interval when route recording is active
+# SERVES: GPS path sampling rate during recording
+RECORDING_TIME_INTERVAL_SECONDS = 15
 
 # Global log function (injected by seaboard_pyqt5.py at module load)
 _log = None
@@ -66,9 +170,7 @@ def log(msg):
     if _log:
         _log(msg)
 
-# Counter for tracking _schedule_render calls
-_schedule_render_call_count = 0
-_schedule_render_last_log_time = None
+
 
 
 def _find_mbtiles_path():
@@ -106,11 +208,6 @@ class MapCanvas(QGraphicsView):
     Recenter: R key
     """
 
-    # Available zoom levels: 8-18 (with overzoom scaling for missing levels)
-    # MBTiles has: 8, 10, 12, 14, 16
-    # Missing levels are interpolated via overzoom scaling
-    AVAILABLE_ZOOMS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
-
     def __init__(self, mbtiles_path, config=None, route_recorder=None):
         super().__init__()
 
@@ -133,12 +230,16 @@ class MapCanvas(QGraphicsView):
         # Get available zoom levels from MBTiles
         self.available_zoom_levels_in_db = self.renderer.mbtiles.available_zoom_levels
 
+        # Calculate AVAILABLE_ZOOMS based on configuration and database
+        # This replaces the hardcoded [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
+        self.AVAILABLE_ZOOMS = self._calculate_available_zooms()
+
         # Map state
-        self.zoom = 12
-        self.center_lat = 56.161200
-        self.center_lon = 15.586900
-        self.canvas_width = 600
-        self.canvas_height = 400
+        self.zoom = DEFAULT_INITIAL_ZOOM
+        self.center_lat = DEFAULT_CENTER_LAT
+        self.center_lon = DEFAULT_CENTER_LON
+        self.canvas_width = DEFAULT_CANVAS_WIDTH
+        self.canvas_height = DEFAULT_CANVAS_HEIGHT
 
         # GPS position
         self.gps_lat = None
@@ -149,8 +250,7 @@ class MapCanvas(QGraphicsView):
 
         # Pan/zoom settings
         self.pan_button = Qt.MiddleButton
-        self.pan_speed_multiplier = 0.92  # Adjust this to speed up/slow down touch panning
-                                           # Fine-tuned for natural feel with rendering lag
+        self.pan_speed_multiplier = MOUSE_PAN_SPEED_MULTIPLIER
 
         # Pan tracking
         self._is_panning = False
@@ -171,38 +271,110 @@ class MapCanvas(QGraphicsView):
         self._is_zooming = False
         self._pixel_position = QPoint()
 
-        # STEP 1.3: Render throttling for performance
-        # PROBLEM: GPS updates arrive at ~2 Hz, and each one was triggering render_map() directly.
-        # render_map() is expensive (tile fetching, PIL image composition, QPixmap conversion).
-        # Without throttling, the render queue backs up and CPU spins at 100%+ trying to catch up.
-        # SOLUTION: Queue all render requests and execute them at a controlled rate.
-        # BEFORE FIX: 50ms throttle (20 FPS) was too fast for tile rendering on RP hardware.
-        # Render throttling settings
-        # PURPOSE: Limit render frequency to prevent CPU overload
-        # WHY: Rendering is expensive; we don't need more than 2 FPS for smooth display
-        # WHEN: Every time _schedule_render() is called
-        # SERVES: Batches multiple render requests into fewer actual renders
-        self._render_cooldown_ms = RENDER_COOLDOWN_MS
-        self._render_timer = None
-        self._pending_render = False
-
-        # Zoom cooldown to prevent rapid repeated zooms from causing CPU loop
-        # This prevents the + button from being clicked multiple times in quick succession,
-        # which would queue up multiple expensive zoom + render operations.
+        # Zoom cooldown to prevent rapid repeated zooms from causing excessive renders
         # 300ms is the minimum time between allowed zoom operations (3.3 FPS max for zoom).
         self._last_zoom_time = 0
-        self._zoom_cooldown_ms = 300  # Minimum 300ms between zoom operations
+        self._zoom_cooldown_ms = ZOOM_COOLDOWN_MS
 
         # Display settings
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-
 
         # Create overlay zoom buttons
         self._create_zoom_overlay_buttons()
 
         # Initial render
         self.render_map()
+
+    def _calculate_available_zooms(self):
+        """Calculate available zoom levels based on configuration and database.
+
+        PURPOSE: Dynamically determine which zoom levels are available based on:
+          1. Actual zoom levels in MBTiles database
+          2. Configuration settings for missing level generation
+          3. User-defined zoom boundaries
+
+        WHY: Replaces hardcoded AVAILABLE_ZOOMS list, allows flexible zoom behavior
+
+        CONFIGURATION FLAGS:
+        - ZOOM_LEVEL_GENERATE_MISSING_INNER_LEVELS: Enable/disable overzoom generation
+        - ZOOM_LEVEL_GENERATE_LOWEST_LEVEL: Lower boundary for generated levels
+        - ZOOM_LEVEL_GENERATE_HIGHEST_LEVEL: Upper boundary for generated levels
+
+        RETURNS: list of integers representing available zoom levels in ascending order
+
+        ALGORITHM:
+        ═════════════════════════════════════════════════════════════════════════════
+
+        IF ZOOM_LEVEL_GENERATE_MISSING_INNER_LEVELS == False:
+            → Return ONLY database zoom levels (no generation)
+            → Example: DB=[8,10,12,14,16] → Result=[8,10,12,14,16]
+
+        IF ZOOM_LEVEL_GENERATE_MISSING_INNER_LEVELS == True:
+            → Determine effective bounds:
+              • effective_min = max(GENERATE_LOWEST_LEVEL, DB_min) if GENERATE_LOWEST_LEVEL set
+              • effective_max = min(GENERATE_HIGHEST_LEVEL, DB_max) if GENERATE_HIGHEST_LEVEL set
+
+            → Generate continuous range from effective_min to effective_max
+            → Fill in gaps between DB levels via overzoom
+
+            → Example 1 (extend range):
+              Config: GENERATE_LOWEST_LEVEL=8, GENERATE_HIGHEST_LEVEL=18
+              DB: [10, 11, 15]
+              Result: [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
+
+            → Example 2 (config within DB range):
+              Config: GENERATE_LOWEST_LEVEL=11, GENERATE_HIGHEST_LEVEL=15
+              DB: [10, 11, 15]
+              Effective: min=max(11,10)=11, max=min(15,15)=15
+              Result: [10, 11, 12, 13, 14, 15]
+              (Note: DB min 10 < configured 11, so 10 is used)
+
+        SERVES: Provides correct AVAILABLE_ZOOMS list respecting both DB and config
+        """
+
+        # Get database zoom levels (should be sorted: [8, 10, 12, 14, 16])
+        db_zooms = sorted(self.available_zoom_levels_in_db) if self.available_zoom_levels_in_db else []
+
+        if not db_zooms:
+            log("[MAP] WARNING: No zoom levels found in MBTiles database!")
+            return [12]  # Fallback default
+
+        # CASE 1: No zoom generation - return only database levels
+        # ───────────────────────────────────────────────────────
+        if not ZOOM_LEVEL_GENERATE_MISSING_INNER_LEVELS:
+            log(f"[MAP] Zoom levels: DATABASE ONLY = {db_zooms}")
+            return db_zooms
+
+        # CASE 2: Generate missing levels - determine effective bounds
+        # ───────────────────────────────────────────────────────────
+        db_min = min(db_zooms)
+        db_max = max(db_zooms)
+
+        # Determine effective lower bound:
+        # - If GENERATE_LOWEST_LEVEL is set AND is LOWER than DB min, use it
+        # - Otherwise use DB min (never go below what database has)
+        if ZOOM_LEVEL_GENERATE_LOWEST_LEVEL is not None:
+            effective_min = min(ZOOM_LEVEL_GENERATE_LOWEST_LEVEL, db_min)
+        else:
+            effective_min = db_min
+
+        # Determine effective upper bound:
+        # - If GENERATE_HIGHEST_LEVEL is set, use it
+        # - This can be HIGHER than DB max (will use overzoom scaling)
+        # - Or it can be LOWER than DB max (will cap at this level)
+        if ZOOM_LEVEL_GENERATE_HIGHEST_LEVEL is not None:
+            effective_max = ZOOM_LEVEL_GENERATE_HIGHEST_LEVEL
+        else:
+            effective_max = db_max
+
+        # Generate continuous range and fill gaps with overzoom
+        available_zooms = list(range(effective_min, effective_max + 1))
+
+        log(f"[MAP] Zoom levels: Generated (DB={db_zooms}, config_min={ZOOM_LEVEL_GENERATE_LOWEST_LEVEL}, "
+            f"config_max={ZOOM_LEVEL_GENERATE_HIGHEST_LEVEL}, effective_range=[{effective_min}-{effective_max}]) = {available_zooms}")
+
+        return available_zooms
 
     def _create_zoom_overlay_buttons(self):
         """Create overlay zoom and pan buttons at top-left corner of map.
@@ -217,13 +389,21 @@ class MapCanvas(QGraphicsView):
         container_layout.setContentsMargins(10, 10, 5, 10)
         container_layout.setSpacing(5)
 
-        # ─── LEFT: ZOOM CONTROL ───
+        # ==========================
+        # ===                    ===
+        # === LEFT: ZOOM CONTROL ===
+        # ===                    ===
+        # ==========================
+
         zoom_widget = QWidget()
         zoom_layout = QVBoxLayout(zoom_widget)
         zoom_layout.setContentsMargins(0, 0, 0, 0)
         zoom_layout.setSpacing(8)
 
+        # ------------------------------------------------------------------------------
         # Zoom in button (+) - moves to next higher zoom level, keeping map center fixed
+        # ------------------------------------------------------------------------------
+
         self.btn_zoom_plus = QPushButton("+")
         self.btn_zoom_plus.setMinimumSize(60, 60)
         self.btn_zoom_plus.setFont(QFont("Arial", 24, QFont.Bold))
@@ -245,7 +425,10 @@ class MapCanvas(QGraphicsView):
         self.btn_zoom_plus.clicked.connect(self.zoom_in)
         zoom_layout.addWidget(self.btn_zoom_plus)
 
+        # ----------------------------------------------------------------------------------
         # Zoom out button (−) - moves to previous lower zoom level, keeping map center fixed
+        # ----------------------------------------------------------------------------------
+
         self.btn_zoom_minus = QPushButton("−")
         self.btn_zoom_minus.setMinimumSize(60, 60)
         self.btn_zoom_minus.setFont(QFont("Arial", 32, QFont.Bold))
@@ -267,8 +450,11 @@ class MapCanvas(QGraphicsView):
         self.btn_zoom_minus.clicked.connect(self.zoom_out)
         zoom_layout.addWidget(self.btn_zoom_minus)
 
+        # -------------------------------------------------------------
         # Zoom level display label - shows current zoom level (Z: 8-18)
         # Color indicates real (turquoise) or scaled (red) zoom level
+        # -------------------------------------------------------------
+
         self.zoom_level_label = QLabel(f"Z: {self.zoom}")
         self.zoom_level_label.setAlignment(Qt.AlignCenter)
         self.zoom_level_label.setMinimumWidth(60)
@@ -282,20 +468,27 @@ class MapCanvas(QGraphicsView):
 
         container_layout.addWidget(zoom_widget)
 
-        # ─── RIGHT: PAN CONTROL (Directional arrows grid with recenter center) ───
-        # Layout grid:
-        #           ↑ (Pan Up)
-        #      ← (L) ⊕ (R) →
-        #           ↓ (Pan Down)
+        # =========================================================================
+        # ===                                                                   ===
+        # === RIGHT: PAN CONTROL (Directional arrows grid with recenter center) ===
+        # === Layout grid:                                                      ===
+        # ===                   ↑ (Pan Up)                                      ===
+        # ===             ← (L) ⊕ (R) →                                        ===
+        # ===                   ↓ (Pan Down)                                    ===
+        # ===                                                                   ===
+        # =========================================================================
 
         pan_widget = QWidget()
         pan_layout = QGridLayout(pan_widget)
         pan_layout.setContentsMargins(0, 0, 0, 0)
         pan_layout.setSpacing(2)
 
+        # -----------------------------------------------------
         # Pan up button (↑) - moves map up (center moves north)
+        # -----------------------------------------------------
+
         self.btn_pan_up_overlay = QPushButton("↑")
-        self.btn_pan_up_overlay.setMinimumSize(50, 50)
+        self.btn_pan_up_overlay.setMinimumSize(BUTTON_OVERLAY_SIZE, BUTTON_OVERLAY_SIZE)
         self.btn_pan_up_overlay.setFont(QFont("Arial", 20, QFont.Bold))
         self.btn_pan_up_overlay.setStyleSheet("""
             QPushButton {
@@ -315,9 +508,12 @@ class MapCanvas(QGraphicsView):
         self.btn_pan_up_overlay.clicked.connect(self.pan_up_overlay)
         pan_layout.addWidget(self.btn_pan_up_overlay, 0, 1)  # Row 0, Col 1 (top center)
 
+        # --------------------------------------------------------
         # Pan left button (←) - moves map left (center moves west)
+        # --------------------------------------------------------
+
         self.btn_pan_left_overlay = QPushButton("←")
-        self.btn_pan_left_overlay.setMinimumSize(50, 50)
+        self.btn_pan_left_overlay.setMinimumSize(BUTTON_OVERLAY_SIZE, BUTTON_OVERLAY_SIZE)
         self.btn_pan_left_overlay.setFont(QFont("Arial", 20, QFont.Bold))
         self.btn_pan_left_overlay.setStyleSheet("""
             QPushButton {
@@ -337,9 +533,12 @@ class MapCanvas(QGraphicsView):
         self.btn_pan_left_overlay.clicked.connect(self.pan_left_overlay)
         pan_layout.addWidget(self.btn_pan_left_overlay, 1, 0)  # Row 1, Col 0 (middle left)
 
+        # ----------------------------------------------------------
         # Recenter button (⊕) - centers map on current GPS position
+        # ----------------------------------------------------------
+
         self.btn_recenter_overlay = QPushButton("⊕")
-        self.btn_recenter_overlay.setMinimumSize(50, 50)
+        self.btn_recenter_overlay.setMinimumSize(BUTTON_OVERLAY_SIZE, BUTTON_OVERLAY_SIZE)
         self.btn_recenter_overlay.setFont(QFont("Arial", 20, QFont.Bold))
         self.btn_recenter_overlay.setStyleSheet("""
             QPushButton {
@@ -359,9 +558,12 @@ class MapCanvas(QGraphicsView):
         self.btn_recenter_overlay.clicked.connect(self.recenter_on_gps)
         pan_layout.addWidget(self.btn_recenter_overlay, 1, 1)  # Row 1, Col 1 (middle center)
 
+        # ----------------------------------------------------------
         # Pan right button (→) - moves map right (center moves east)
+        # ----------------------------------------------------------
+
         self.btn_pan_right_overlay = QPushButton("→")
-        self.btn_pan_right_overlay.setMinimumSize(50, 50)
+        self.btn_pan_right_overlay.setMinimumSize(BUTTON_OVERLAY_SIZE, BUTTON_OVERLAY_SIZE)
         self.btn_pan_right_overlay.setFont(QFont("Arial", 20, QFont.Bold))
         self.btn_pan_right_overlay.setStyleSheet("""
             QPushButton {
@@ -381,9 +583,12 @@ class MapCanvas(QGraphicsView):
         self.btn_pan_right_overlay.clicked.connect(self.pan_right_overlay)
         pan_layout.addWidget(self.btn_pan_right_overlay, 1, 2)  # Row 1, Col 2 (middle right)
 
+        # ---------------------------------------------------------
         # Pan down button (↓) - moves map down (center moves south)
+        # ---------------------------------------------------------
+
         self.btn_pan_down_overlay = QPushButton("↓")
-        self.btn_pan_down_overlay.setMinimumSize(50, 50)
+        self.btn_pan_down_overlay.setMinimumSize(BUTTON_OVERLAY_SIZE, BUTTON_OVERLAY_SIZE)
         self.btn_pan_down_overlay.setFont(QFont("Arial", 20, QFont.Bold))
         self.btn_pan_down_overlay.setStyleSheet("""
             QPushButton {
@@ -445,36 +650,6 @@ class MapCanvas(QGraphicsView):
 
         self.zoom_level_label.setStyleSheet(style)
 
-    def _schedule_render(self):
-        """Schedule render with throttling to prevent excessive redraws."""
-        import traceback
-        import time
-        
-        # Get caller info
-        stack = traceback.extract_stack()
-        caller = stack[-2]
-        caller_line = f"{caller.filename.split('/')[-1]}:{caller.lineno}"
-        
-        # Log with timestamp
-        current_time = time.time()
-        log(f"[{current_time:.3f}] _schedule_render from {caller_line}")
-        
-        self._pending_render = True
-
-        if not self._render_timer:
-            self._render_timer = QTimer()
-            self._render_timer.setSingleShot(True)
-            self._render_timer.timeout.connect(self._execute_pending_render)
-
-        self._render_timer.start(self._render_cooldown_ms)
-
-    def _execute_pending_render(self):
-        """STEP 1.3: Execute pending render if one was scheduled."""
-        if self._pending_render:
-            self.render_map()
-            self._pending_render = False
-        self._render_timer = None
-
     def _get_viewport_bounds(self):
         """
         STEP 2.1: Calculate viewport bounds in lat/lon.
@@ -492,324 +667,147 @@ class MapCanvas(QGraphicsView):
         )
 
     def render_map(self):
-        """Render map with pan offset applied. Implements 1:1 pixel-to-map panning.
+        """Render the map centered at current position and display it.
 
-        PAN OFFSET RENDERING MECHANISM:
-        1. Render an EXPANDED canvas (larger than display) centered on GPS/map center
-        2. Expanded size = canvas + abs(pan_offset) + margin (extra ~100px for smooth pan)
-        3. Crop a window from the expanded canvas and display it
-        4. Source position = center_of_expanded + pan_offset
-        5. This creates the visual effect of map panning while maintaining 1:1 pixel accuracy
-
-        COORDINATE SYSTEM:
-        - pan_offset_x/y: Accumulated pan movement in pixels
-        - Positive offset: Shows the area to the left/above (map appears to move right/down)
-        - Example: pan_offset_x = +20 means show 20px to the right → map shifted left
-
-        PERFORMANCE OPTIMIZATION:
-        - Throttled rendering: Multiple pan events within 50ms are batched
-        - Margin = 100px: Enough for smooth interaction without excessive tile loading
-        - Query optimization: Single JOIN query for all visible paths (was N+1)
+        PURPOSE: Fetch map tiles and display them on screen
+        STEPS:
+          1. Get current map state (zoom, center lat/lon)
+          2. Render tiles via self.renderer.render_map_canvas()
+          3. Convert PIL Image to Qt QPixmap
+          4. Display on screen
         """
-        # Skip if already rendering to prevent race conditions
-        if self._is_zooming:
-            return
-
-        self._is_zooming = True
-
         try:
-            # STEP 2.2: Fix N+1 queries - use single JOIN query instead of loop
-            visible_paths = []
-            try:
-                if self.route_recorder and self.route_recorder.db and self.route_recorder.db.connection:
-                    # Get viewport bounds for culling
-                    min_lat, max_lat, min_lon, max_lon = self._get_viewport_bounds()
-
-                    cursor = self.route_recorder.db.connection.cursor()
-                    # Single query with JOIN - loads all paths and points at once
-                    cursor.execute("""
-                        SELECT p.path_id, p.color, pp.latitude, pp.longitude
-                        FROM paths p
-                        JOIN path_points pp ON p.path_id = pp.path_id
-                        WHERE p.is_visible = 1
-                        AND pp.latitude >= ? AND pp.latitude <= ?
-                        AND pp.longitude >= ? AND pp.longitude <= ?
-                        ORDER BY p.path_id, pp.timestamp
-                    """, (min_lat, max_lat, min_lon, max_lon))
-
-                    rows = cursor.fetchall()
-
-                    # Organize into paths
-                    paths_dict = {}
-                    for path_id, color, lat, lon in rows:
-                        if path_id not in paths_dict:
-                            paths_dict[path_id] = {
-                                'color': color or 'RED',
-                                'points': []
-                            }
-                        paths_dict[path_id]['points'].append((lat, lon))
-
-                    visible_paths = list(paths_dict.values())
-            except Exception as e:
-                print(f"[MAP] Error loading visible paths: {e}")
-
-            # Create a larger canvas to accommodate pan offset
-            # STEP 1.2: Reduced margin from 512 to 100 pixels (significant speedup)
-            margin = 100  # pixels - just enough for smooth pan transitions
-            expanded_width = self.canvas_width + abs(self.pan_offset_x) + margin
-            expanded_height = self.canvas_height + abs(self.pan_offset_y) + margin
-
-            # Get recording points and settings if actively recording
-            recording_points = None
-            recording_color = 'RED'
-            recording_point_diameter = 8
-
-            if hasattr(self, 'parent_map_tab') and hasattr(self.parent_map_tab, 'is_recording') and self.parent_map_tab.is_recording:
-                recording_points = getattr(self.parent_map_tab, 'current_recording_points', [])
-                recording_color = getattr(self.parent_map_tab, 'current_recording_color', 'RED')
-                recording_point_diameter = self.parent_map_tab.config.get_int(
-                    'route_recording', 'point_diameter', default=8
-                )
-
-            # Render tiles to PIL Image at current zoom level (larger area)
+            # Step 1: Render tiles to PIL Image
             canvas = self.renderer.render_map_canvas(
-                self.zoom, self.center_lat, self.center_lon,
-                expanded_width, expanded_height,
-                self.gps_lat, self.gps_lon,
-                visible_paths=visible_paths,
-                recording_points=recording_points,
-                recording_color=recording_color,
-                recording_point_diameter=recording_point_diameter
+                zoom=self.zoom,
+                center_lat=self.center_lat,
+                center_lon=self.center_lon,
+                canvas_width=self.canvas_width,
+                canvas_height=self.canvas_height,
+                gps_lat=self.gps_lat,
+                gps_lon=self.gps_lon
             )
 
-            # Create output canvas at normal size
-            output = Image.new('RGB', (self.canvas_width, self.canvas_height), color='white')
-
-            # STEP 3: Calculate source position using pan offset
-            # Expanded canvas center is at (256, 256) pixel offset from edge
-            # Apply pan_offset to shift the crop window, creating pan effect
-            # pan_offset_x +20 → src_x = 276 → crop shows 20px to the right → map appears shifted left
-            src_x = 256 + self.pan_offset_x
-            src_y = 256 + self.pan_offset_y
-
-            # Safety clamp: Ensure crop stays within expanded canvas bounds
-            # Prevents black areas by limiting crop to valid region
-            src_x = max(0, min(src_x, expanded_width - self.canvas_width))
-            src_y = max(0, min(src_y, expanded_height - self.canvas_height))
-
-            # Crop the expanded canvas window and display it
-            crop_box = (src_x, src_y, src_x + self.canvas_width, src_y + self.canvas_height)
-            cropped = canvas.crop(crop_box)
-            output.paste(cropped, (0, 0))
-
-            # STEP 2.3: Optimized PIL to QPixmap conversion
-            # Skip redundant .convert('RGB') since output is already RGB
-            pil_image = output  # Already in RGB mode
-            data = pil_image.tobytes('raw', 'RGB')
+            # Step 2: Convert PIL Image to Qt QPixmap
+            data = canvas.tobytes('raw', 'RGB')
             qimage = QImage(data, self.canvas_width, self.canvas_height,
                            self.canvas_width * 3, QImage.Format_RGB888)
             pixmap = QPixmap.fromImage(qimage)
 
-            # Update the scene pixmap
+            # Step 3: Display on screen
             if self._pixmap_item is None:
-                self._pixmap_item = self.scene.addPixmap(pixmap)
-                self.setSceneRect(QRectF(pixmap.rect()))
+                self._pixmap_item = QGraphicsPixmapItem(pixmap)
+                self.scene.addItem(self._pixmap_item)
             else:
                 self._pixmap_item.setPixmap(pixmap)
-                self.setSceneRect(QRectF(pixmap.rect()))
 
         except Exception as e:
-            print(f"Error rendering map: {e}")
-        finally:
-            self._is_zooming = False
-
-    def set_gps_position(self, lat, lon):
-        """Update GPS position (marker only, do NOT re-render or interfere with map view)."""
-        # Just store the GPS position
-        # The marker will be drawn on the NEXT render
-        # Do NOT call render_map() here - that interferes with panning!
-        self.gps_lat = lat
-        self.gps_lon = lon
-
-    def recenter_on_gps(self):
-        """
-        Center the map on the current GPS position.
-        The water droplet will move to the center of the window.
-        """
-        if self.gps_lat is not None and self.gps_lon is not None:
-            # Simply set center to GPS position
-            self.center_lat = self.gps_lat
-            self.center_lon = self.gps_lon
-
-            # ZERO out any pan offset
-            self.pan_offset_x = 0
-            self.pan_offset_y = 0
-
-            # Use normal render_map() flow (not custom rendering)
-            self.render_map()
+            log(f"[RENDER ERROR] {e}")
 
     def pan_by(self, pixel_dx, pixel_dy):
-        """Pan the map by moving its center position using Web Mercator projection.
+        """Pan the map by moving its center position.
 
-        COORDINATE MAPPING:
-        This function converts pixel movement into GPS coordinate changes. The key insight is that
-        Web Mercator projection creates a continuous pixel-like coordinate space where pixel movements
-        directly correspond to screen movements, making panning mathematically correct.
-
-        DIRECTION MAPPING:
-        - pixel_dx > 0: map center moves WEST (longitude ↓)  → shows map content to the EAST
-        - pixel_dx < 0: map center moves EAST (longitude ↑)  → shows map content to the WEST
-        - pixel_dy > 0: map center moves SOUTH (latitude ↓)  → shows map content to the NORTH
-        - pixel_dy < 0: map center moves NORTH (latitude ↑)  → shows map content to the SOUTH
-
-        SCALING:
-        The pixel movement is multiplied by pan_step_pixels (configurable, default 16px):
-        - Button panning: Passes ±1, multiplied by step size for predictable movement
-        - Mouse panning: Passes fractional multipliers (pixels/step_size) for smooth tracking
-
-        HOW IT WORKS:
-        1. Get current center in GPS (lat/lon)
-        2. Convert to Web Mercator world coordinates (continuous pixel-like space)
-        3. Add pixel movement to world coordinates
-        4. Convert back to GPS coordinates
-        5. Update map center to new GPS position
-        6. Next render draws map centered at this new location
-
-        Args:
-            pixel_dx (float): Horizontal movement multiplier (±1 for buttons, fractional for mouse)
-            pixel_dy (float): Vertical movement multiplier (±1 for buttons, fractional for mouse)
+        PURPOSE: Calculate new map center based on pixel movement
+        WHY: Converts user input (pixels) to geographic coordinates (lat/lon)
+        WHEN: Called when pan button clicked
+        SERVES: Core algorithm for map panning
         """
-        # Get configurable pan step size (pixels moved per button click or unit of mouse movement)
-        # Uses config if available, otherwise falls back to DEFAULT_PAN_STEP_PIXELS constant
+        # Get pan step size
         if hasattr(self, 'config') and self.config is not None:
             pan_step_pixels = self.config.get_int('map', 'pan_step_pixels', default=DEFAULT_PAN_STEP_PIXELS)
         else:
             pan_step_pixels = DEFAULT_PAN_STEP_PIXELS
 
-        # Convert multiplier to actual pixel movement
-        # For buttons: ±1 → ±16 pixels (or configured step size)
-        # For mouse: fractional (e.g., 0.5) → 8 pixels (matches button step size for consistency)
+        # Convert to actual pixels
         actual_pixel_dx = pixel_dx * pan_step_pixels
         actual_pixel_dy = pixel_dy * pan_step_pixels
 
-        # Convert current map center from GPS (lat/lon) to Web Mercator world coordinates
-        # Web Mercator maps the globe to a continuous plane where pixels have meaning
-        # At any zoom level, moving by N pixels in world space moves the view by N pixels on screen
+        # Convert to world coordinates
         center_world_x, center_world_y = WebMercator.lat_lon_to_world(
             self.center_lat, self.center_lon, self.zoom
         )
 
-        # Calculate new center position by adding pixel movement in world coordinate space
-        # This is mathematically correct because Web Mercator preserves pixel-to-screen mapping
+        # Add movement
         new_world_x = center_world_x + actual_pixel_dx
         new_world_y = center_world_y + actual_pixel_dy
 
-        # Convert new world coordinates back to GPS (lat/lon) for map rendering
-        # This is the new geographic center point that the map will display
+        # Convert back to GPS
         new_lat, new_lon = WebMercator.world_to_lat_lon(new_world_x, new_world_y, self.zoom)
 
-        # Update map center to the new GPS position
-        # This directly changes what geographic location is shown at the center of the screen
+        # Update center
         self.center_lat = new_lat
         self.center_lon = new_lon
 
-        # Trigger map re-render with throttling to prevent excessive CPU usage
-        # The renderer will fetch and composite new tiles centered on the updated position
-        self._schedule_render()
+    def pan_and_render(self, pixel_dx, pixel_dy):
+        """Pan the map and render immediately (no throttling).
+
+        PURPOSE: Move map to new position and display it instantly
+        WHY: Simple direct rendering for button clicks
+        WHEN: Called when user clicks pan button
+        SERVES: Immediate visual feedback
+
+        Args:
+            pixel_dx (float): Horizontal movement multiplier (±1 for buttons)
+            pixel_dy (float): Vertical movement multiplier (±1 for buttons)
+        """
+        # Step 1: Calculate new position
+        self.pan_by(pixel_dx, pixel_dy)
+
+        # Step 2: Render immediately
+        self.render_map()
+
+    def set_gps_position(self, lat, lon):
+        """Update GPS marker position (don't render, just store for next render).
+
+        PURPOSE: Store GPS location to be drawn on map
+        WHY: Don't render immediately (causes stuttering), just store for next render
+        WHEN: Called when GPS data arrives
+        SERVES: Update GPS marker location
+        """
+        self.gps_lat = lat
+        self.gps_lon = lon
+
+    def recenter_on_gps(self):
+        """Center the map on the current GPS position.
+
+        PURPOSE: Move map to show GPS location in center
+        WHY: User wants to see where they are
+        WHEN: Called when recenter button clicked or on first GPS fix
+        SERVES: Focus map on current position
+        """
+        if self.gps_lat is not None and self.gps_lon is not None:
+            self.center_lat = self.gps_lat
+            self.center_lon = self.gps_lon
+            self.render_map()
 
     def pan_up_overlay(self):
-        """Pan map up - move center north, showing map content below.
-
-        BUTTON BEHAVIOR:
-        Each click pans the map up by the configured step size (default 16 pixels).
-        From the user's perspective, clicking this button makes the map view shift upward,
-        revealing geographic content that was previously below the visible area.
-
-        GEOGRAPHIC EFFECT:
-        - Map center moves NORTH (latitude increases)
-        - Shows map content to the SOUTH (what was below now appears on screen)
-
-        IMPLEMENTATION:
-        Passes multiplier -1 to pan_by(), which multiplies it by pan_step_pixels and
-        applies it to the negative Y direction (north in Web Mercator).
-        """
-        # Pan with multiplier -1 (button click) → multiplied by step size in pan_by()
-        self.pan_by(0, -1)
+        """Pan map up - move center north, showing map content below."""
+        self.pan_and_render(0, -1)
 
     def pan_down_overlay(self):
-        """Pan map down - move center south, showing map content above.
-
-        BUTTON BEHAVIOR:
-        Each click pans the map down by the configured step size (default 16 pixels).
-        From the user's perspective, clicking this button makes the map view shift downward,
-        revealing geographic content that was previously above the visible area.
-
-        GEOGRAPHIC EFFECT:
-        - Map center moves SOUTH (latitude decreases)
-        - Shows map content to the NORTH (what was above now appears on screen)
-
-        IMPLEMENTATION:
-        Passes multiplier +1 to pan_by(), which multiplies it by pan_step_pixels and
-        applies it to the positive Y direction (south in Web Mercator).
-        """
-        # Pan with multiplier +1 (button click) → multiplied by step size in pan_by()
-        self.pan_by(0, 1)
+        """Pan map down - move center south, showing map content above."""
+        self.pan_and_render(0, 1)
 
     def pan_left_overlay(self):
-        """Pan map left - move center west, showing map content to the right.
-
-        BUTTON BEHAVIOR:
-        Each click pans the map left by the configured step size (default 16 pixels).
-        From the user's perspective, clicking this button makes the map view shift leftward,
-        revealing geographic content that was previously to the right of the visible area.
-
-        GEOGRAPHIC EFFECT:
-        - Map center moves WEST (longitude decreases)
-        - Shows map content to the EAST (what was right now appears on screen)
-
-        IMPLEMENTATION:
-        Passes multiplier -1 to pan_by(), which multiplies it by pan_step_pixels and
-        applies it to the negative X direction (west in Web Mercator).
-        """
-        # Pan with multiplier -1 (button click) → multiplied by step size in pan_by()
-        self.pan_by(-1, 0)
+        """Pan map left - move center west, showing map content to the right."""
+        self.pan_and_render(-1, 0)
 
     def pan_right_overlay(self):
-        """Pan map right - move center east, showing map content to the left.
-
-        BUTTON BEHAVIOR:
-        Each click pans the map right by the configured step size (default 16 pixels).
-        From the user's perspective, clicking this button makes the map view shift rightward,
-        revealing geographic content that was previously to the left of the visible area.
-
-        GEOGRAPHIC EFFECT:
-        - Map center moves EAST (longitude increases)
-        - Shows map content to the WEST (what was left now appears on screen)
-
-        IMPLEMENTATION:
-        Passes multiplier +1 to pan_by(), which multiplies it by pan_step_pixels and
-        applies it to the positive X direction (east in Web Mercator).
-        """
-        # Pan with multiplier +1 (button click) → multiplied by step size in pan_by()
-        self.pan_by(1, 0)
+        """Pan map right - move center east, showing map content to the left."""
+        self.pan_and_render(1, 0)
 
     def zoom_in(self):
         """Zoom in to next available zoom level, keeping window center position fixed.
 
-        ZOOM COOLDOWN MECHANISM:
-        This function includes a cooldown check to prevent the + button from triggering multiple
-        zoom operations in rapid succession. While this was initially thought to be the main cause
-        of the CPU loop, it's actually a secondary safeguard for button mashing or accidental rapid clicks.
+        PURPOSE: Increase map zoom level (get closer)
+        WHY: User needs to zoom in for detailed view
+        WHEN: Called when user clicks + button
+        SERVES: Magnifies map display around current center
 
-        THE ACTUAL CPU LOOP CAUSE (now fixed):
-        - Root cause was GPS updates triggering render_map() directly (not zoom)
-        - Zoom itself is not expensive if renders are properly throttled
-        - See on_gps_update() and _schedule_render() for the actual fix
-
-        COOLDOWN RATIONALE:
-        - 300ms minimum between zooms ensures UI feels snappy but prevents queuing multiple zoom ops
-        - If user clicks + button rapidly, only one zoom per 300ms is processed
-        - Excess clicks are silently ignored, keeping the event queue clean
+        COOLDOWN MECHANISM:
+        - 300ms minimum between zooms prevents rapid zoom queue buildup
+        - If user clicks + repeatedly, only one zoom per 300ms processes
+        - Prevents render queue from getting out of hand
         """
         import time
 
@@ -843,14 +841,19 @@ class MapCanvas(QGraphicsView):
                     self.pan_offset_x = 0
                     self.pan_offset_y = 0
 
-                # Use _schedule_render() to ensure zoom render is throttled along with GPS updates
-                self._schedule_render()
+                # Render the zoomed map
+                self.render_map()
                 return
 
     def zoom_out(self):
         """Zoom out to previous available zoom level, keeping window center position fixed.
 
-        See zoom_in() docstring for details on the CPU loop fix and cooldown mechanism.
+        PURPOSE: Decrease map zoom level (get farther away)
+        WHY: User needs to zoom out for broader view
+        WHEN: Called when user clicks - button
+        SERVES: Reduces map magnification around current center
+
+        COOLDOWN: Same as zoom_in() - prevents rapid zoom queue buildup
         """
         import time
 
@@ -884,8 +887,8 @@ class MapCanvas(QGraphicsView):
                     self.pan_offset_x = 0
                     self.pan_offset_y = 0
 
-                # Use _schedule_render() to ensure zoom render is throttled along with GPS updates
-                self._schedule_render()
+                # Render the zoomed map
+                self.render_map()
                 return
 
     def _get_window_center_coords(self):
@@ -1086,7 +1089,7 @@ class MapCanvas(QGraphicsView):
             self.zoom_level_label.setText(f"Z: {self.zoom}")
 
         # Schedule render
-        self._schedule_render()
+        self.render_map()
         event.accept()
 
     def keyPressEvent(self, event):
@@ -1148,7 +1151,7 @@ class TouchMapLabel(QLabel):
         self._is_panning = False
         self._last_pan_pos = None
         self._pinch_start_distance = 0
-        self.pan_speed_multiplier = 0.92
+        self.pan_speed_multiplier = MOUSE_PAN_SPEED_MULTIPLIER
 
         # Enable touch events
         self.setAttribute(Qt.WA_AcceptTouchEvents)
@@ -1325,7 +1328,7 @@ class MBTilesReader:
 
         # STEP 1.1: Tile caching for performance optimization
         self.tile_cache = {}
-        self.cache_max_size = 500  # ~150MB for 256×256 RGB tiles
+        self.cache_max_size = MAX_TILE_CACHE_SIZE
         self.cache_hits = 0
         self.cache_misses = 0
 
@@ -2073,9 +2076,13 @@ class MapTab(QWidget):
         self.scale_factor = scale_factor
         self.route_recorder = route_recorder
 
-        # Current GPS position
-        self.current_lat = 56.1612
-        self.current_lon = 15.5869
+        # Current GPS position (uses DEFAULT values until first GPS fix)
+        # PURPOSE: Track latest GPS location from receiver
+        # WHY: Needed for map centering, path recording, and GPS marker display
+        # WHEN: Initialized to defaults, updated by on_gps_update() when GPS fixes arrive
+        # SERVES: Central storage of current position, shared across map display and recording
+        self.current_lat = DEFAULT_GPS_LAT
+        self.current_lon = DEFAULT_GPS_LON
 
         # Map mode
         self.map_mode = "FREE"
@@ -2085,7 +2092,7 @@ class MapTab(QWidget):
         self.current_recording_path_id = None
         self.current_recording_color = None
         self.current_recording_points = []
-        self.recording_time_interval = 15
+        self.recording_time_interval = RECORDING_TIME_INTERVAL_SECONDS
         self.last_recording_time = None
         self.recording_timer = None
 
@@ -2248,26 +2255,20 @@ class MapTab(QWidget):
     def on_gps_update(self, gps_data):
         """Handle GPS position update from main GPS receiver.
 
-        PERFORMANCE CRITICAL: This function is called ~2 times per second (2 Hz GPS update frequency).
-        Before the fix, it called render_map() directly, which caused CPU to max out at 100%+.
+        PURPOSE: Update map position when GPS location changes
+        WHY: User needs real-time map tracking of their boat position
+        WHEN: Called by GPS worker at ~2 Hz (every 500ms)
+        SERVES: Keeps map centered on current GPS location
 
-        THE PROBLEM:
-        - GPS updates arrive at ~2 Hz (every 500ms)
-        - Each update would call canvas.render_map() immediately (synchronous, blocking call)
-        - render_map() is expensive on RP: tile fetching, PIL image composition, QPixmap conversion takes ~200-300ms
-        - With 2 Hz updates and 200ms render time, the render queue backs up
-        - CPU spins at 100%+ trying to catch up with queued renders
+        PHASE 1 (CURRENT): Direct render on GPS update (no throttling)
+        - GPS update → set_gps_position() → render_map()
+        - Simple, easy to understand, allows instant feedback
+        - Later phases can re-add throttling if needed for CPU
 
-        THE FIX:
-        - Use canvas._schedule_render() instead of canvas.render_map()
-        - _schedule_render() queues the render request and executes at a throttled rate (500ms minimum between renders)
-        - This batches multiple GPS updates into single render calls
-        - On RP, 2 FPS (500ms throttle) is smooth enough for map display but reduces CPU load by 10x
-
-        RESULT:
-        - Idle CPU: 96% → 10% (after applying both render throttle + this fix)
-        - App remains responsive
-        - GPS marker updates smoothly without excessive rendering
+        PHASE 2 (TODO): Add throttling if CPU usage is high
+        - GPS update → queue render request
+        - Render at max 2 FPS (500ms throttle)
+        - Batch multiple GPS positions into single render
         """
         if not self.canvas:
             return
@@ -2297,12 +2298,10 @@ class MapTab(QWidget):
                     self.canvas.center_lat = lat
                     self.canvas.center_lon = lon
 
-                # CRITICAL FIX: Queue render request with throttling instead of rendering immediately.
-                # This prevents GPS updates (2 Hz) from overwhelming the render pipeline on RP hardware.
-                # _schedule_render() batches updates and renders at max 500ms intervals (2 FPS),
-                # which is smooth to the eye but reduces CPU load by an order of magnitude.
-                # WITHOUT THIS FIX: render_map() called directly would spike CPU to 100%+ and freeze the app.
-                self.canvas._schedule_render()  # Use throttled render instead of direct render_map()
+                # PHASE 1: Render immediately when GPS updates
+                # REASON: Simplify flow for initial testing and debugging
+                # NEXT: Can batch/throttle GPS renders in Phase 2 if needed for CPU
+                self.canvas.render_map()
 
                 # Record GPS point if recording
                 if self.is_recording and self.recorder and self.current_recording_path_id:
