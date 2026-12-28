@@ -32,10 +32,11 @@ from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QFont
 
 # PURPOSE: Import backend modules used by ConfTab
-# WHY: ConfTab needs camera discovery to populate camera list
+# WHY: ConfTab needs camera discovery to populate camera list, and GPS core for settings
 # WHEN: During ConfTab initialization
 # SERVES: Provides backend functionality to configuration UI
 import cam_discovery
+import gps_core
 
 from .utils import SLIDER_STYLESHEET, _get_slider_multiplier, CollapsibleSection
 
