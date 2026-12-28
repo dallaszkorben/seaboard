@@ -28,6 +28,12 @@ import gps_core
 import map_generator
 from map_renderer import MapRenderer, MapCache
 
+# ============================================================================
+# CONFIGURATION CONSTANTS
+# ============================================================================
+
+DEFAULT_PAN_STEP_PIXELS = 16  # Default pixels moved per pan button click or unit of mouse movement
+
 
 def _find_mbtiles_path():
     """Find mbtiles file in correct location.
@@ -651,11 +657,11 @@ class MapCanvas(QGraphicsView):
             pixel_dy (float): Vertical movement multiplier (±1 for buttons, fractional for mouse)
         """
         # Get configurable pan step size (pixels moved per button click or unit of mouse movement)
-        # Default 16 pixels ensures smooth, predictable panning that matches user expectations
+        # Uses config if available, otherwise falls back to DEFAULT_PAN_STEP_PIXELS constant
         if hasattr(self, 'config') and self.config is not None:
-            pan_step_pixels = self.config.get_int('map', 'pan_step_pixels', default=16)
+            pan_step_pixels = self.config.get_int('map', 'pan_step_pixels', default=DEFAULT_PAN_STEP_PIXELS)
         else:
-            pan_step_pixels = 16
+            pan_step_pixels = DEFAULT_PAN_STEP_PIXELS
 
         # Convert multiplier to actual pixel movement
         # For buttons: ±1 → ±16 pixels (or configured step size)
@@ -942,9 +948,9 @@ class MapCanvas(QGraphicsView):
             # Get configurable pan step size to normalize mouse movement
             # This ensures mouse panning speed matches button panning increments
             if hasattr(self, 'config') and self.config is not None:
-                pan_step = self.config.get_int('map', 'pan_step_pixels', default=16)
+                pan_step = self.config.get_int('map', 'pan_step_pixels', default=DEFAULT_PAN_STEP_PIXELS)
             else:
-                pan_step = 16
+                pan_step = DEFAULT_PAN_STEP_PIXELS
 
             # Convert pixel movement to direction multipliers
             # Divide actual pixels by step size for consistent scaling
@@ -2366,11 +2372,11 @@ def main():
                         delta = pos - self.last_mouse_pos
 
                         # Get pan step size from config (how many pixels = one unit of movement)
-                        # Default 16px makes panning predictable and configurable
+                        # Uses DEFAULT_PAN_STEP_PIXELS constant for consistency
                         if hasattr(self, 'config') and self.config is not None:
-                            pan_step_pixels = self.config.get_int('map', 'pan_step_pixels', default=16)
+                            pan_step_pixels = self.config.get_int('map', 'pan_step_pixels', default=DEFAULT_PAN_STEP_PIXELS)
                         else:
-                            pan_step_pixels = 16
+                            pan_step_pixels = DEFAULT_PAN_STEP_PIXELS
 
                         # Convert raw pixel movement to multiplier
                         # pan_by() expects multipliers (±1 for buttons, fractional for smooth input)
