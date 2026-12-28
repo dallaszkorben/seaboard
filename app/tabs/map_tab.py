@@ -48,7 +48,7 @@ DEFAULT_CENTER_LON = 15.586900
 #   - False: Only use zoom levels from database (discrete steps, less CPU)
 # WHEN: Evaluated during MapCanvas initialization
 # SERVES: User choice between smooth zoom or performance
-ZOOM_LEVEL_GENERATE_MISSING_INNER_LEVELS = False
+ZOOM_LEVEL_GENERATE_MISSING_INNER_LEVELS = True
 
 # PURPOSE: Lower bound for zoom level generation (if GENERATE_MISSING_INNER_LEVELS=True)
 # WHY: User can extend zooming below the minimum DB level if desired
@@ -833,6 +833,7 @@ class MapCanvas(QGraphicsView):
                 # Update zoom level label and color
                 if hasattr(self, 'zoom_level_label'):
                     self.zoom_level_label.setText(f"Z: {self.zoom}")
+                    self._update_zoom_label_color()
 
                 # After zoom: adjust center_lat/center_lon so the same point stays at window center
                 if center_lat_before is not None and center_lon_before is not None:
@@ -879,6 +880,7 @@ class MapCanvas(QGraphicsView):
                 # Update zoom level label and color
                 if hasattr(self, 'zoom_level_label'):
                     self.zoom_level_label.setText(f"Z: {self.zoom}")
+                    self._update_zoom_label_color()
 
                 # After zoom: adjust center_lat/center_lon so the same point stays at window center
                 if center_lat_before is not None and center_lon_before is not None:
@@ -1087,6 +1089,7 @@ class MapCanvas(QGraphicsView):
         # Update zoom level label and color
         if hasattr(self, 'zoom_level_label'):
             self.zoom_level_label.setText(f"Z: {self.zoom}")
+            self._update_zoom_label_color()
 
         # Schedule render
         self.render_map()
