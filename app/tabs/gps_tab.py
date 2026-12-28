@@ -15,6 +15,17 @@ from PyQt5.QtGui import QFont
 import threading
 import gps_core
 
+# ============================================================================
+# GPS POLLING CONFIGURATION
+# ============================================================================
+
+# PURPOSE: Interval between GPS data polls
+# WHY: Controls GPS update frequency (lower = more frequent, higher = less frequent)
+# VALUE: 0.5 seconds (2 Hz) - standard for marine GPS receivers
+# WHEN: Used in GPSWorker.run() polling loop
+# SERVES: Determines how often GPS position is read and map is updated
+GPS_POLLING_INTERVAL_SECONDS = 0.5
+
 
 class GPSSignals(QObject):
     """Signals emitted by GPS worker thread"""
@@ -43,7 +54,7 @@ class GPSWorker(QThread):
                     self.signals.updated.emit(data)
             except Exception as e:
                 print(f"[GPS Error] {e}")
-            self._stop_event.wait(0.5)
+            self._stop_event.wait(GPS_POLLING_INTERVAL_SECONDS)
     
     def stop(self):
         """Signal the worker thread to stop
