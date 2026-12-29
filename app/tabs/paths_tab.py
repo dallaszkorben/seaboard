@@ -9,6 +9,7 @@ from PyQt5.QtWidgets import (
 )
 from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QFont
+from .utils import ToggleSwitchWidget
 
 
 class PathsTab(QWidget):
@@ -221,7 +222,7 @@ class PathsTab(QWidget):
         row_layout.addWidget(name_label, 1)  # Stretch
         
         # Visibility checkbox (at beginning of button block)
-        vis_checkbox = QCheckBox()
+        # Visibility toggle switch (at beginning of button block)
         try:
             cursor = self.route_recorder.db.connection.cursor()
             cursor.execute("SELECT is_visible FROM paths WHERE path_id = ?", (path_id,))
@@ -230,27 +231,9 @@ class PathsTab(QWidget):
         except:
             is_visible = False
         
-        vis_checkbox.setChecked(is_visible)
-        vis_checkbox.stateChanged.connect(lambda state: self.toggle_path_visibility(path_id, state))
-        vis_checkbox.setStyleSheet("""
-            QCheckBox {
-                min-height: 20px;
-                border: none;
-            }
-            QCheckBox::indicator {
-                width: 18px;
-                height: 18px;
-            }
-            QCheckBox::indicator:unchecked {
-                background-color: #ffffff;
-                border: 1px solid #cccccc;
-            }
-            QCheckBox::indicator:checked {
-                background-color: #007AFF;
-                border: 1px solid #007AFF;
-            }
-        """)
-        row_layout.addWidget(vis_checkbox)
+        vis_switch = ToggleSwitchWidget(initial_state=is_visible)
+        vis_switch.toggled.connect(lambda state: self.toggle_path_visibility(path_id, state))
+        row_layout.addWidget(vis_switch)
         
         # Get path color from database
         try:
