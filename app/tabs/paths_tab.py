@@ -366,7 +366,8 @@ class PathsTab(QWidget):
     def toggle_path_visibility(self, path_id, state):
         """Toggle visibility of a path and refresh map display"""
         try:
-            is_visible = state == 2  # Qt.Checked = 2
+            # state is a boolean from ToggleSwitchWidget.toggled signal
+            is_visible = bool(state)
             if self.route_recorder and self.route_recorder.db:
                 cursor = self.route_recorder.db.connection.cursor()
                 cursor.execute("UPDATE paths SET is_visible = ? WHERE path_id = ?", (is_visible, path_id))
