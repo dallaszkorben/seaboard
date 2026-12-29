@@ -696,17 +696,17 @@ class MapCanvas(QGraphicsView):
                     recording_color = self.parent_map_tab.current_recording_color
                 # Read position_radius from config (used for recording point circles)
                 try:
-                    recording_point_diameter = self.parent_map_tab.config.get_int('map', 'position_radius', default=8)
+                    recording_point_diameter = self.parent_map_tab.config.get_int('map', 'record', 'position_radius', default=8)
                 except:
                     recording_point_diameter = 8
                 # Read path_width from config (used for recording lines)
                 try:
-                    recording_line_width = self.parent_map_tab.config.get_int('map', 'path_width', default=3)
+                    recording_line_width = self.parent_map_tab.config.get_int('map', 'record', 'path_width', default=3)
                 except:
                     recording_line_width = 3
                 # Read position_font_size from config (used for sequence numbers)
                 try:
-                    position_font_size = self.parent_map_tab.config.get_int('map', 'position_font_size', default=8)
+                    position_font_size = self.parent_map_tab.config.get_int('map', 'record', 'position_font_size', default=8)
                 except:
                     position_font_size = 8
 
@@ -753,7 +753,7 @@ class MapCanvas(QGraphicsView):
         """
         # Get pan step size
         if hasattr(self, 'config') and self.config is not None:
-            pan_step_pixels = self.config.get_int('map', 'pan_step_pixels', default=DEFAULT_PAN_STEP_PIXELS)
+            pan_step_pixels = self.config.get_int('map', 'general', 'pan_step_pixels', default=DEFAULT_PAN_STEP_PIXELS)
         else:
             pan_step_pixels = DEFAULT_PAN_STEP_PIXELS
 
@@ -1015,7 +1015,7 @@ class MapCanvas(QGraphicsView):
             # Get configurable pan step size to normalize mouse movement
             # This ensures mouse panning speed matches button panning increments
             if hasattr(self, 'config') and self.config is not None:
-                pan_step = self.config.get_int('map', 'pan_step_pixels', default=DEFAULT_PAN_STEP_PIXELS)
+                pan_step = self.config.get_int('map', 'general', 'pan_step_pixels', default=DEFAULT_PAN_STEP_PIXELS)
             else:
                 pan_step = DEFAULT_PAN_STEP_PIXELS
 
@@ -1589,7 +1589,7 @@ class MapRenderer:
             visible_path_width = 1
             try:
                 if hasattr(self, 'parent_map_tab') and self.parent_map_tab:
-                    visible_path_width = self.parent_map_tab.config.get_int('map', 'path_width', default=1)
+                    visible_path_width = self.parent_map_tab.config.get_int('map', 'record', 'path_width', default=1)
             except:
                 pass
 
@@ -2022,7 +2022,7 @@ def main():
                         # Get pan step size from config (how many pixels = one unit of movement)
                         # Uses DEFAULT_PAN_STEP_PIXELS constant for consistency
                         if hasattr(self, 'config') and self.config is not None:
-                            pan_step_pixels = self.config.get_int('map', 'pan_step_pixels', default=DEFAULT_PAN_STEP_PIXELS)
+                            pan_step_pixels = self.config.get_int('map', 'general', 'pan_step_pixels', default=DEFAULT_PAN_STEP_PIXELS)
                         else:
                             pan_step_pixels = DEFAULT_PAN_STEP_PIXELS
 
@@ -2352,12 +2352,12 @@ class MapTab(QWidget):
             path_name = datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
 
             # Get recording settings from [map] section of config
-            line_color = self.config.get_str('map', 'recording_color', default='RED')
-            line_width = self.config.get_int('map', 'path_width', default=3)
-            point_color = self.config.get_str('map', 'recording_color', default='red')
+            line_color = self.config.get_str('map', 'record', 'path_color', default='RED')
+            line_width = self.config.get_int('map', 'record', 'path_width', default=3)
+            point_color = self.config.get_str('map', 'record', 'path_color', default='red')
 
             # Get time-based sampling interval (e.g., "15s" -> 15 seconds)
-            time_sampling_str = self.config.get_str('map', 'time_based_sampling', default='15s')
+            time_sampling_str = self.config.get_str('map', 'record', 'time_based_sampling', default='15s')
             time_interval = int(time_sampling_str.rstrip('s'))
 
             # Start recording in the recorder

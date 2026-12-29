@@ -248,7 +248,7 @@ class CamTab(QWidget):
         try:
             start_new_cameras()
             urls = list(_streams.keys())
-            grace_period = self.config.get_int('camera_settings', 'grace_period_seconds', default=5)
+            grace_period = self.config.get_int('cam', 'general', 'no_signal_grace_period', default=5)
             
             # Log state with detailed camera info
             log_msg = f"\n[DISPLAY] URLs: {len(urls)}, Expired: {len(self.expired_cameras)}, Fullscreen: {self.fullscreen_url}\n"
@@ -357,10 +357,12 @@ class CamTab(QWidget):
                     
                     # Apply rotation
                     rot = 0
-                    if self.config.config.has_section('camera_rotations'):
-                        for opt in self.config.config.options('camera_rotations'):
-                            if hostname in opt:
-                                rot = self.config.get_int('camera_rotations', opt, default=0)
+                    # PURPOSE: Get camera rotation from YAML connected_cameras array
+                    # WHY: Config migrated from flat INI section to hierarchical YAML array
+                    # WHEN: When rendering camera frame with possible rotation
+                    # SERVES: Applies per-camera video rotation from saved config
+                    # TODO: Implement helper to read cam.connected_cameras[hostname].rotation
+                    # For now, default to 0 until array reading is implemented
                     if rot > 0:
                         img = img.rotate(-rot, expand=True)
                     
@@ -379,8 +381,8 @@ class CamTab(QWidget):
                 
                 # DRAW TEXT HERE (on frame or placeholder, before any padding)
                 draw = ImageDraw.Draw(img)
-                font_size = self.config.get_int('camera_settings', 'label_font_size', default=16)
-                color_name = self.config.get_str('camera_settings', 'label_color', default='white')
+                font_size = self.config.get_int('cam', 'label', 'font_size', default=16)
+                color_name = self.config.get_str('cam', 'label', 'color', default='white')
                 colors = {'white': (255,255,255), 'yellow': (255,255,0), 'cyan': (0,255,255), 'lime': (0,255,0), 'red': (255,0,0)}
                 color = colors.get(color_name, (255,255,255))
                 

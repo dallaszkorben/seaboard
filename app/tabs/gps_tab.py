@@ -338,8 +338,8 @@ class GPSTab(QWidget):
 
         # Get background color from config
         try:
-            bg_brightness = self.config.get_int('coords', 'bg_brightness', default=40)
-            bg_color_name = self.config.get_str('coords', 'bg_color', default='black')
+            bg_brightness = self.config.get_int('gps', 'background', 'brightness', default=40)
+            bg_color_name = self.config.get_str('gps', 'background', 'color', default='black')
 
             bg_colors = {
                 'black': (0, 0, 40),
@@ -365,8 +365,8 @@ class GPSTab(QWidget):
 
         # Get coordinate style from config
         try:
-            coord_font_size = self.config.get_int('gps', 'coord_font_size', default=65)
-            coord_color_name = self.config.get_str('gps', 'coord_color', default='lime')
+            coord_font_size = self.config.get_int('gps', 'coordinates', 'font_size', default=65)
+            coord_color_name = self.config.get_str('gps', 'coordinates', 'color', default='lime')
             color_map = {
                 'yellow': '#FFFF00',
                 'white': '#FFFFFF',
@@ -428,8 +428,8 @@ class GPSTab(QWidget):
 
         # Get metadata style from config
         try:
-            meta_font_size = self.config.get_int('gps', 'meta_font_size', default=12)
-            meta_color_name = self.config.get_str('gps', 'meta_color', default='white')
+            meta_font_size = self.config.get_int('gps', 'metadata', 'font_size', default=12)
+            meta_color_name = self.config.get_str('gps', 'metadata', 'color', default='white')
             meta_color_hex = color_map.get(meta_color_name, '#FFFFFF')
         except:
             meta_font_size = 12
@@ -462,6 +462,7 @@ class GPSTab(QWidget):
         self.setLayout(main_layout)
 
         # Store these for later use
+        self.top_spacer = top_spacer
         self.coordinates_container = coordinates_container
         self.spacer_container = spacer_container
         self.metadata_container = metadata_container
@@ -481,7 +482,7 @@ class GPSTab(QWidget):
         logger.debug(f"GPS Tab received update: {data}")
         # Get the configured coordinate color
         try:
-            coord_color_name = self.config.get_str('gps', 'coord_color', default='lime')
+            coord_color_name = self.config.get_str('gps', 'coordinates', 'color', default='lime')
             color_map = {
                 'yellow': '#FFFF00',
                 'white': '#FFFFFF',
@@ -496,7 +497,7 @@ class GPSTab(QWidget):
 
         # Get metadata color
         try:
-            meta_color_name = self.config.get_str('gps', 'meta_color', default='white')
+            meta_color_name = self.config.get_str('gps', 'metadata', 'color', default='white')
             color_map = {
                 'yellow': '#FFFF00',
                 'white': '#FFFFFF',
@@ -515,7 +516,7 @@ class GPSTab(QWidget):
             lon_decimal = data.get('lon', 0)
 
             # Get show_dms_decimals setting from config
-            show_decimals = self.config.get_bool('gps', 'show_dms_decimals', default=False)
+            show_decimals = self.config.get_bool('gps', 'coordinates', 'show_dms_decimals', default=False)
 
             # Convert to DMS format with decimals setting
             lat_dms = _dd_to_dms(lat_decimal, show_decimals=show_decimals)
@@ -594,8 +595,8 @@ class GPSTab(QWidget):
         """
 
         # Reload coordinates font and color
-        font_size = self.config.get_int('gps', 'coord_font_size', default=65)
-        color_name = self.config.get_str('gps', 'coord_color', default='lime')
+        font_size = self.config.get_int('gps', 'coordinates', 'font_size', default=65)
+        color_name = self.config.get_str('gps', 'coordinates', 'color', default='lime')
         color_map = {
             'yellow': '#FFFF00',
             'white': '#FFFFFF',
@@ -612,8 +613,8 @@ class GPSTab(QWidget):
         self.lon_label.setStyleSheet(f"color: {color_hex}; background-color: transparent;")
 
         # Reload metadata font and color
-        meta_font_size = self.config.get_int('gps', 'meta_font_size', default=12)
-        meta_color_name = self.config.get_str('gps', 'meta_color', default='white')
+        meta_font_size = self.config.get_int('gps', 'metadata', 'font_size', default=12)
+        meta_color_name = self.config.get_str('gps', 'metadata', 'color', default='white')
         meta_color_hex = color_map.get(meta_color_name, '#FFFFFF')
 
         self.time_label.setFont(QFont("Helvetica", meta_font_size))
@@ -622,3 +623,33 @@ class GPSTab(QWidget):
         self.time_label.setStyleSheet(f"color: {meta_color_hex}; background-color: transparent;")
         self.qual_label.setStyleSheet(f"color: {meta_color_hex}; background-color: transparent;")
         self.sat_label.setStyleSheet(f"color: {meta_color_hex}; background-color: transparent;")
+
+        # PURPOSE: Reload background color and brightness from YAML
+        # WHY: User may have changed these in CONF tab, need to apply updated values
+        # WHEN: When user switches to GPS tab
+        # SERVES: Show current background settings immediately
+        try:
+            bg_brightness = self.config.get_int('gps', 'background', 'brightness', default=0)
+            bg_color_name = self.config.get_str('gps', 'background', 'color', default='black')
+            
+            bg_colors = {
+                'black': (0, 0, 40),
+                'blue': (225, 100, 40),
+                'green': (114, 100, 40),
+                'red': (0, 100, 40),
+            }
+            
+            hsv = bg_colors.get(bg_color_name, (0, 0, 40))
+            h, s, v_max = hsv
+            v = (bg_brightness / 100.0) * v_max
+            rgb = self.hsv_to_rgb(h, s, v)
+            bg_color_hex = f"#{rgb[0]:02x}{rgb[1]:02x}{rgb[2]:02x}"
+            
+            # Apply background color to all containers
+            self.coordinates_container.setStyleSheet(f"background-color: {bg_color_hex};")
+            self.top_spacer.setStyleSheet(f"background-color: {bg_color_hex};")
+            self.spacer_container.setStyleSheet(f"background-color: {bg_color_hex};")
+            self.metadata_container.setStyleSheet(f"background-color: {bg_color_hex};")
+        except Exception as e:
+            # Silently fail if something goes wrong
+            pass
