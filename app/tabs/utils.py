@@ -18,7 +18,8 @@ import math
 from PyQt5.QtWidgets import (
     QFrame, QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLabel
 )
-from PyQt5.QtCore import Qt
+from PyQt5.QtCore import Qt, pyqtSignal
+from PyQt5.QtGui import QPainter, QColor, QBrush
 
 
 # ─── GLOBAL SLIDER STYLESHEET ───
@@ -100,6 +101,139 @@ def _get_slider_multiplier(min_val, max_val, target_steps=1000):
         return 1
     multiplier = target_steps // range_size
     return max(1, multiplier)  # At least 1x
+
+
+class ToggleSwitchWidget(QWidget):
+    """
+    Apple-style toggle switch.
+    
+    PURPOSE:
+    --------
+    Provides a smooth toggle switch with animation, similar to macOS/iOS style.
+    Clean, modern UI for boolean toggles.
+    
+    WHY:
+    ----
+    Modern, visually appealing switch that's easier to understand than checkboxes.
+    Better UX on touch or small screens.
+    
+    WHEN:
+    -----
+    Used in configuration tabs and settings for boolean options.
+    
+    SERVES:
+    -------
+    Clean, modern UI for boolean toggles across the application.
+    
+    Features:
+    - Smooth animation between on/off states
+    - Large touch-friendly size
+    - Signal emits when toggled
+    
+    Example:
+        switch = ToggleSwitchWidget(initial_state=True)
+        switch.toggled.connect(on_switch_changed)
+    """
+    
+    toggled = pyqtSignal(bool)  # Emits True/False state
+    
+    def __init__(self, initial_state: bool = False, parent=None):
+        """
+        Initialize toggle switch.
+        
+        Args:
+            initial_state: Initial on/off state (True = on)
+            parent: Parent widget
+        """
+        super().__init__(parent)
+        
+        self.is_on = initial_state
+        
+        # Colors
+        self.COLOR_ON = QColor(52, 144, 220)      # Blue (on)
+        self.COLOR_OFF = QColor(200, 200, 200)    # Gray (off)
+        self.COLOR_CIRCLE = QColor(255, 255, 255) # White circle
+        
+        # Dimensions
+        self.SWITCH_WIDTH = 50
+        self.SWITCH_HEIGHT = 28
+        self.CIRCLE_RADIUS = 12
+        self.MARGIN = 2
+        
+        # Circle position (0 = off, 1 = on)
+        self.circle_position = 1.0 if initial_state else 0.0
+        
+        # Set size
+        self.setFixedSize(self.SWITCH_WIDTH + 4, self.SWITCH_HEIGHT + 4)
+        self.setCursor(Qt.PointingHandCursor)
+    
+    def paintEvent(self, event):
+        """Paint the toggle switch."""
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        
+        # Position for switch - centered in the available space
+        x = (self.width() - self.SWITCH_WIDTH) // 2
+        y = (self.height() - self.SWITCH_HEIGHT) // 2
+        
+        # Draw background (rounded rectangle)
+        bg_color = self.COLOR_ON if self.is_on else self.COLOR_OFF
+        painter.setBrush(QBrush(bg_color))
+        painter.setPen(Qt.NoPen)
+        painter.drawRoundedRect(x, y, self.SWITCH_WIDTH, self.SWITCH_HEIGHT, 
+                               self.SWITCH_HEIGHT // 2, self.SWITCH_HEIGHT // 2)
+        
+        # Draw circle (white knob)
+        circle_x = x + self.MARGIN + (self.circle_position * (self.SWITCH_WIDTH - 2 * self.MARGIN - 2 * self.CIRCLE_RADIUS))
+        circle_y = y + (self.SWITCH_HEIGHT - 2 * self.CIRCLE_RADIUS) // 2
+        
+        painter.setBrush(QBrush(self.COLOR_CIRCLE))
+        painter.setPen(Qt.NoPen)
+        painter.drawEllipse(int(circle_x), int(circle_y), 2 * self.CIRCLE_RADIUS, 2 * self.CIRCLE_RADIUS)
+    
+    def mousePressEvent(self, event):
+        """Handle mouse click to toggle state."""
+        if event.button() == Qt.LeftButton:
+            self.toggle()
+    
+    def toggle(self):
+        """Toggle the switch state with animation."""
+        self.is_on = not self.is_on
+        
+        # Animate circle position
+        end_pos = 1.0 if self.is_on else 0.0
+        self._animate_to(end_pos)
+        
+        # Emit signal
+        self.toggled.emit(self.is_on)
+    
+    def _animate_to(self, end_position: float):
+        """Animate circle to target position."""
+        import time
+        from PyQt5.QtWidgets import QApplication
+        
+        steps = 10
+        step_size = (end_position - self.circle_position) / steps
+        
+        for i in range(steps + 1):
+            if i == steps:
+                self.circle_position = end_position
+            else:
+                self.circle_position = self.circle_position + step_size
+            
+            self.update()
+            QApplication.processEvents()
+            time.sleep(0.00125)
+    
+    def setChecked(self, state: bool):
+        """Set toggle state without animation (alias for set_state for QCheckBox compatibility)."""
+        self.is_on = state
+        self.circle_position = 1.0 if state else 0.0
+        self.update()
+    
+    def isChecked(self) -> bool:
+        """Get current toggle state (alias for get_state for QCheckBox compatibility)."""
+        return self.is_on
 
 
 class CollapsibleSection(QFrame):
