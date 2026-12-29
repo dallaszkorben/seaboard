@@ -220,3 +220,65 @@ class ConfigLoaderYAML:
             value: List to set
         """
         self._set_nested(list(path), value)
+
+    def set_camera_rotation(self, camera_name, rotation):
+        """
+        Set camera rotation in connected_cameras array
+        
+        PURPOSE: Save per-camera rotation to cam.connected_cameras array
+        WHY: Need to store rotation for each camera in YAML format
+        WHEN: Called when user selects rotation for a camera
+        SERVES: Persist camera rotation settings
+        
+        Args:
+            camera_name: Name of camera (e.g., "esp32-cam-f404._mjpeg._tcp.local.")
+            rotation: Rotation angle (0, 90, 180, 270)
+        """
+        # Get current connected_cameras array
+        cameras = self._get_nested(['cam', 'connected_cameras'])
+        if not isinstance(cameras, list):
+            cameras = []
+        
+        # Find or create camera entry
+        camera_entry = None
+        for cam in cameras:
+            if isinstance(cam, dict) and cam.get('name') == camera_name:
+                camera_entry = cam
+                break
+        
+        if camera_entry is None:
+            # Create new camera entry
+            camera_entry = {'name': camera_name, 'rotation': rotation}
+            cameras.append(camera_entry)
+        else:
+            # Update existing entry
+            camera_entry['rotation'] = rotation
+        
+        # Save back to config
+        self._set_nested(['cam', 'connected_cameras'], cameras)
+
+    def get_camera_rotation(self, camera_name, default=0):
+        """
+        Get camera rotation from connected_cameras array
+        
+        PURPOSE: Load saved rotation for a specific camera
+        WHY: Need to restore per-camera rotation settings on app startup
+        WHEN: Called during CONF tab initialization
+        SERVES: Load persisted camera rotation settings
+        
+        Args:
+            camera_name: Name of camera
+            default: Default rotation if not found (0, 90, 180, 270)
+        
+        Returns:
+            Rotation angle (0, 90, 180, 270)
+        """
+        cameras = self._get_nested(['cam', 'connected_cameras'])
+        if not isinstance(cameras, list):
+            return default
+        
+        for cam in cameras:
+            if isinstance(cam, dict) and cam.get('name') == camera_name:
+                return cam.get('rotation', default)
+        
+        return default

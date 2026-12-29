@@ -99,10 +99,10 @@ class CamTab(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)  # No margins for fullscreen
         
         self.cam_label = QLabel("Searching for cameras...")
-        self.cam_label.setFont(QFont("Arial", 14))
+        self.cam_label.setFont(QFont("Arial", 28, QFont.Bold))
         self.cam_label.setMinimumSize(400, 300)  # Minimum size, will grow with window
         self.cam_label.setScaledContents(True)  # Scale pixmap to fill label
-        self.cam_label.setStyleSheet("border: 1px solid black; background: black;")
+        self.cam_label.setStyleSheet("border: 1px solid black; background: black; color: white;")
         self.cam_label.setAlignment(Qt.AlignCenter)
         self.cam_label.setCursor(Qt.PointingHandCursor)  # Show clickable cursor
         layout.addWidget(self.cam_label)
@@ -250,6 +250,10 @@ class CamTab(QWidget):
             urls = list(_streams.keys())
             grace_period = self.config.get_int('cam', 'general', 'no_signal_grace_period', default=5)
             
+            # Build mapping from URL to camera name for rotation lookup
+            cameras_dict = cam_discovery.get_cameras()
+            url_to_name = {url: name for name, url in cameras_dict.items()}
+            
             # Log state with detailed camera info
             log_msg = f"\n[DISPLAY] URLs: {len(urls)}, Expired: {len(self.expired_cameras)}, Fullscreen: {self.fullscreen_url}\n"
             for url in urls:
@@ -356,13 +360,14 @@ class CamTab(QWidget):
                         img = img.convert("RGB")
                     
                     # Apply rotation
-                    rot = 0
                     # PURPOSE: Get camera rotation from YAML connected_cameras array
                     # WHY: Config migrated from flat INI section to hierarchical YAML array
                     # WHEN: When rendering camera frame with possible rotation
                     # SERVES: Applies per-camera video rotation from saved config
-                    # TODO: Implement helper to read cam.connected_cameras[hostname].rotation
-                    # For now, default to 0 until array reading is implemented
+                    # Look up the camera name for this URL
+                    camera_name = url_to_name.get(url, url)
+                    rot = self.config.get_camera_rotation(camera_name, default=0)
+                    
                     if rot > 0:
                         img = img.rotate(-rot, expand=True)
                     

@@ -1325,8 +1325,7 @@ class ConfTab(QWidget):
                 # WHY: Config migrated from flat INI section to hierarchical YAML
                 # WHEN: During on_tab_shown when CONF tab becomes visible
                 # SERVES: Persist per-camera rotation settings
-                # TODO: Implement helper method to read from cam.connected_cameras[] array
-                saved_rotation = 0
+                saved_rotation = self.config.get_camera_rotation(cam_name, default=0)
 
                 for angle in [0, 90, 180, 270]:
                     btn = QPushButton(f"{angle}°")
@@ -1369,7 +1368,7 @@ class ConfTab(QWidget):
     def set_camera_rotation(self, camera_name, angle):
         """Set camera rotation and update button styling"""
         try:
-            # PURPOSE: Save camera rotation to new YAML array structure
+            # PURPOSE: Save camera rotation to YAML array structure
             # WHY: Config migrated from flat INI section to hierarchical YAML with array
             # WHEN: Called when user clicks rotation button for a camera
             # SERVES: Persist per-camera video rotation setting
@@ -1378,9 +1377,8 @@ class ConfTab(QWidget):
             if not isinstance(camera_name, str):
                 camera_name = str(camera_name)
 
-            # TODO: Implement saving to cam.connected_cameras[name].rotation
-            # For now, store locally to pass to save_config
-            self.last_camera_rotation = (camera_name, angle)
+            # Save to config using new YAML array structure
+            self.config.set_camera_rotation(camera_name, angle)
 
             # Update button styling
             if camera_name in self.camera_combos:
@@ -1409,7 +1407,6 @@ class ConfTab(QWidget):
                             }}
                         """)
 
-            self.save_config()
         except Exception as e:
             import traceback
             traceback.print_exc()
@@ -1463,7 +1460,5 @@ class ConfTab(QWidget):
             if '3px solid' in btn.styleSheet():
                 self.config.set_value('cam', 'label', 'color', value=color_name)
                 break
-
-        # TODO: Save camera rotations to cam.connected_cameras[] array when helper method implemented
 
 
