@@ -61,13 +61,18 @@ QUALITY_NAMES = ['No fix', 'GPS fix', 'DGPS fix', 'PPS fix']
 # GPS READING FUNCTIONS
 # ============================================================================
 
-def _dd_to_dms(dd):
-    """Convert decimal degrees to DMS string (e.g., 56°10'18").
+def _dd_to_dms(dd, show_decimals=False):
+    """Convert decimal degrees to DMS string (e.g., 56°10'18" or 56°10'18.5").
 
     PURPOSE: Format GPS coordinates for human-readable display
     WHY: Decimal degrees are precise but DMS (degrees/minutes/seconds) is familiar
     WHEN: Called when updating GPS display labels
     SERVES: User-friendly coordinate formatting
+    
+    Args:
+        dd: Decimal degrees value
+        show_decimals: If True, show decimals in seconds (e.g., 56°10'18.5"), 
+                      if False show whole seconds (e.g., 56°10'18")
     """
     if dd is None or dd == 0:
         return "--°--'--\""
@@ -76,8 +81,14 @@ def _dd_to_dms(dd):
     m_full = (dd - d) * 60
     m = int(m_full)
     s = (m_full - m) * 60
-    # Format without decimals for simplicity
-    return f"{d}\u00b0{m:02d}'{int(round(s)):02d}\""
+    
+    # Format with or without decimals based on setting
+    if show_decimals:
+        # Show one decimal place for seconds
+        return f"{d}\u00b0{m:02d}'{s:05.2f}\""
+    else:
+        # Show whole seconds only
+        return f"{d}\u00b0{m:02d}'{int(round(s)):02d}\""
 
 
 def read_gps_remote():
@@ -503,9 +514,12 @@ class GPSTab(QWidget):
             lat_decimal = data.get('lat', 0)
             lon_decimal = data.get('lon', 0)
 
-            # Convert to DMS format
-            lat_dms = _dd_to_dms(lat_decimal)
-            lon_dms = _dd_to_dms(lon_decimal)
+            # Get show_dms_decimals setting from config
+            show_decimals = self.config.get_bool('gps', 'show_dms_decimals', default=False)
+
+            # Convert to DMS format with decimals setting
+            lat_dms = _dd_to_dms(lat_decimal, show_decimals=show_decimals)
+            lon_dms = _dd_to_dms(lon_decimal, show_decimals=show_decimals)
 
             # Update coordinate labels
             self.lat_label.setStyleSheet(f"color: {coord_color}; background-color: transparent; margin: 0px; padding: 0px;")

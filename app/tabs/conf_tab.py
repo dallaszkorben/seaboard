@@ -37,7 +37,7 @@ from PyQt5.QtGui import QFont
 # SERVES: Provides backend functionality to configuration UI
 import cam_discovery
 
-from .utils import SLIDER_STYLESHEET, _get_slider_multiplier, CollapsibleSection
+from .utils import SLIDER_STYLESHEET, _get_slider_multiplier, CollapsibleSection, ToggleSwitchWidget
 
 VERTICAL_SPACE_BETWEEN_ELEMENTS=10
 
@@ -238,32 +238,10 @@ class ConfTab(QWidget):
         dms_label = QLabel("Show DMS Decimals:")
         dms_label.setStyleSheet("font-size: 12px; color: #333; border: none;")
         dms_layout.addWidget(dms_label)
-        self.dms_checkbox = QCheckBox()
-        self.dms_checkbox.setChecked(
-            self.config.get_bool('gps', 'show_dms_decimals', default=False))
-        self.dms_checkbox.stateChanged.connect(self.save_config)
-        self.dms_checkbox.setStyleSheet("""
-            QCheckBox {
-                min-height: 20px;
-                border: none;
-                outline: none;
-            }
-            QCheckBox::indicator {
-                border: none;
-                outline: none;
-                width: 18px;
-                height: 18px;
-            }
-            QCheckBox::indicator:unchecked {
-                background-color: #ffffff;
-                border: 1px solid #cccccc;
-            }
-            QCheckBox::indicator:checked {
-                background-color: #007AFF;
-                border: 1px solid #007AFF;
-            }
-        """)
-        dms_layout.addWidget(self.dms_checkbox)
+        self.dms_switch = ToggleSwitchWidget(
+            initial_state=self.config.get_bool('gps', 'show_dms_decimals', default=False))
+        self.dms_switch.toggled.connect(self.save_config)
+        dms_layout.addWidget(self.dms_switch)
         dms_layout.addStretch()
         coord_layout.addLayout(dms_layout)
 
@@ -832,7 +810,7 @@ class ConfTab(QWidget):
         self.connected_cameras_layout = QVBoxLayout()
         self.connected_cameras_layout.setContentsMargins(10, 5, 10, 5)
         self.connected_cameras_layout.setSpacing(5)
-        
+
         # Store direct reference to the box for use in on_tab_shown()
         self.connected_cameras_box = connected_cameras_box
 
@@ -1295,28 +1273,23 @@ class ConfTab(QWidget):
 
         # Get current cameras
         cameras = cam_disc.get_cameras()
-        
-        # If no cameras found, wait a bit and try again (mDNS discovery takes time)
-        if not cameras:
-            time.sleep(2)
-            cameras = cam_disc.get_cameras()
 
         # Use direct reference to the box and layout stored in initUI
         if self.connected_cameras_box and cameras:
             layout = self.connected_cameras_layout
-            
+
             # Only populate once - check if already populated
             if layout.count() > 0:
                 return
-            
+
             self.camera_combos = {}
-            
+
             for cam_name in sorted(cameras.keys()):
                 # Remove mDNS suffix for display
                 display_cam_name = cam_name
                 if '._' in display_cam_name:
                     display_cam_name = display_cam_name.split('._')[0]
-                
+
                 # Camera name label
                 cam_name_label = QLabel(display_cam_name)
                 cam_name_label.setStyleSheet("""
@@ -1373,7 +1346,7 @@ class ConfTab(QWidget):
                 self.camera_combos[cam_name] = rotation_buttons
                 rotation_layout.addStretch()
                 layout.addLayout(rotation_layout)
-            
+
             # Add stretch to push cameras to top
             layout.addStretch()
 
@@ -1423,7 +1396,7 @@ class ConfTab(QWidget):
     def save_config(self):
         """Save configuration to file (called on every change)"""
         # DMS decimals
-        self.config.set_value('gps', 'show_dms_decimals', str(self.dms_checkbox.isChecked()))
+        self.config.set_value('gps', 'show_dms_decimals', str(self.dms_switch.isChecked()))
 
         # Coordinate font size (divide by multiplier)
         self.config.set_value('gps', 'coord_font_size', str(self.font_size_slider.value() // _get_slider_multiplier(60, 120)))
