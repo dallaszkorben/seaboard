@@ -46,6 +46,9 @@ class ConfigLoaderYAML:
                 'path': default_db_path
             },
             'gps': {
+                'general': {
+                    'polling_interval': 2
+                },
                 'coordinates': {
                     'show_dms_decimals': False,
                     'font_size': 120,

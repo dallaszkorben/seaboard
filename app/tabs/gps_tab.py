@@ -173,9 +173,10 @@ class GPSSignals(QObject):
 class GPSWorker(QThread):
     """Background thread that polls GPS data and emits updates"""
 
-    def __init__(self):
+    def __init__(self, config=None):
         super().__init__()
         self._stop_event = threading.Event()
+        self.config = config
         # PURPOSE: Create instance signals for this worker thread
         # WHY: Each thread needs its own signals object (not shared class variable)
         # WHEN: During worker initialization
@@ -202,7 +203,13 @@ class GPSWorker(QThread):
                     self.signals.updated.emit(data)
             except Exception as e:
                 logger.error(f"GPS Worker error: {e}", exc_info=True)
-            self._stop_event.wait(GPS_POLLING_INTERVAL_SECONDS)
+            
+            # PURPOSE: Get polling interval from config instead of hardcoded constant
+            # WHY: Config migrated to YAML hierarchical structure
+            # WHEN: At each polling cycle
+            # SERVES: Allow dynamic polling interval adjustment
+            polling_interval = self.config.get_int('gps', 'general', 'polling_interval', default=2) if self.config else 2
+            self._stop_event.wait(polling_interval)
 
         logger.info("GPSWorker thread stopped")
 
@@ -468,7 +475,7 @@ class GPSTab(QWidget):
         self.metadata_container = metadata_container
 
         # Start GPS worker
-        self.gps_worker = GPSWorker()
+        self.gps_worker = GPSWorker(config=self.config)
         self.gps_worker.signals.updated.connect(self.update_gps)
         self.gps_worker.start()
 
