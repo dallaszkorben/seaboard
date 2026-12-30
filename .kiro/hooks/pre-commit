@@ -1,0 +1,36 @@
+#!/bin/bash
+# CRITICAL: RPi Launch Script Workflow Check
+# This hook reminds the user of the essential workflow before committing
+
+echo ""
+echo "╔════════════════════════════════════════════════════════════════╗"
+echo "║          🚨 CRITICAL PRE-COMMIT WORKFLOW CHECK 🚨              ║"
+echo "╠════════════════════════════════════════════════════════════════╣"
+echo "║                                                                ║"
+echo "║  seaboard_pyqt5.sh MUST be UNCOMMENTED before commit/push:    ║"
+echo "║                                                                ║"
+echo "║  ✓ SEABOARD_DIR=\"/home/pi/Projects/seaboard\"  (NOT #)         ║"
+echo "║  ✓ cd \"\$SEABOARD_DIR\" || exit 1              (NOT #)         ║"
+echo "║                                                                ║"
+echo "║  After push to RPi, comment them back for desktop use.        ║"
+echo "║                                                                ║"
+echo "║  Workflow:                                                     ║"
+echo "║  1. Uncomment lines in seaboard_pyqt5.sh                      ║"
+echo "║  2. git commit                                                ║"
+echo "║  3. git push (to GitHub)                                      ║"
+echo "║  4. ssh pi@192.168.0.210 \"cd ... && git pull\"                ║"
+echo "║  5. Comment lines back (for desktop)                          ║"
+echo "║  6. DO NOT commit commented version                           ║"
+echo "║                                                                ║"
+echo "╚════════════════════════════════════════════════════════════════╝"
+echo ""
+
+# Check if seaboard_pyqt5.sh exists and show current state
+if [ -f seaboard_pyqt5.sh ]; then
+    echo "Current state of seaboard_pyqt5.sh (lines 4-5):"
+    sed -n '4,5p' seaboard_pyqt5.sh
+    echo ""
+fi
+
+echo "Continue with commit? (Ctrl+C to abort)"
+read -t 5 || true
