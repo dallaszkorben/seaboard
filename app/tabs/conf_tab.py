@@ -125,6 +125,183 @@ class ConfTab(QWidget):
     • Factory Reset: Restore default configuration
     """
 
+    # ========================================================================
+    # GPS SECTION - SLIDER CONFIGURATION CONSTANTS
+    # ========================================================================
+
+    # PURPOSE: GPS General section slider ranges
+    # WHY: Centralized configuration for easy modification
+    # WHEN: Used during slider initialization in initUI()
+    # SERVES: Single source of truth for min/max/step values
+    # NOTE: STEP uses setSingleStep() for uniform stepping
+    GPS_GENERAL_POLLING_INTERVAL_MIN = 1
+    GPS_GENERAL_POLLING_INTERVAL_MAX = 10
+    GPS_GENERAL_POLLING_INTERVAL_STEP = 1
+
+    # PURPOSE: GPS Coordinates section slider ranges
+    # WHY: Centralized configuration for easy modification
+    # WHEN: Used for coordinate font size slider
+    # SERVES: Single source of truth for min/max/step values
+    GPS_COORDINATES_FONT_SIZE_MIN = 60
+    GPS_COORDINATES_FONT_SIZE_MAX = 120
+    GPS_COORDINATES_FONT_SIZE_STEP = 1
+
+    # PURPOSE: GPS Metadata section slider ranges
+    # WHY: Centralized configuration for easy modification
+    # WHEN: Used for metadata font size slider
+    # SERVES: Single source of truth for min/max/step values
+    GPS_METADATA_FONT_SIZE_MIN = 8
+    GPS_METADATA_FONT_SIZE_MAX = 48
+    GPS_METADATA_FONT_SIZE_STEP = 1
+
+    # PURPOSE: GPS Background section slider ranges
+    # WHY: Centralized configuration for easy modification
+    # WHEN: Used for background brightness slider
+    # SERVES: Single source of truth for min/max/step values
+    GPS_BACKGROUND_BRIGHTNESS_MIN = 0
+    GPS_BACKGROUND_BRIGHTNESS_MAX = 100
+    GPS_BACKGROUND_BRIGHTNESS_STEP = 10
+
+    # ========================================================================
+    # MAP SECTION - SLIDER CONFIGURATION CONSTANTS
+    # ========================================================================
+
+    MAP_GENERAL_PAN_STEP_MIN = 10
+    MAP_GENERAL_PAN_STEP_MAX = 90
+    MAP_GENERAL_PAN_STEP_STEP = 5
+
+    MAP_RECORD_POSITION_RADIUS_MIN = 1
+    MAP_RECORD_POSITION_RADIUS_MAX = 10
+    MAP_RECORD_POSITION_RADIUS_STEP = 1
+
+    MAP_RECORD_POSITION_FONT_SIZE_MIN = 6
+    MAP_RECORD_POSITION_FONT_SIZE_MAX = 16
+    MAP_RECORD_POSITION_FONT_SIZE_STEP = 1
+
+    MAP_RECORD_PATH_WIDTH_MIN = 1
+    MAP_RECORD_PATH_WIDTH_MAX = 8
+    MAP_RECORD_PATH_WIDTH_STEP = 1
+
+    # ========================================================================
+    # CAMERA SECTION - SLIDER CONFIGURATION CONSTANTS
+    # ========================================================================
+
+    CAM_GENERAL_GRACE_PERIOD_MIN = 1
+    CAM_GENERAL_GRACE_PERIOD_MAX = 120
+    CAM_GENERAL_GRACE_PERIOD_STEP = 1
+
+    CAM_LABEL_FONT_SIZE_MIN = 8
+    CAM_LABEL_FONT_SIZE_MAX = 32
+    CAM_LABEL_FONT_SIZE_STEP = 1
+
+    def _setup_step_slider(self, slider, min_val, max_val, step):
+        """
+        PURPOSE: Universal slider setup that respects step increments
+        WHY: All sliders should step by exact increments (5, 10, 2, etc.)
+        WHEN: Called during slider initialization in initUI()
+        SERVES: Single unified method for all slider configuration
+
+        Args:
+            slider: QSlider widget to configure
+            min_val: Minimum value
+            max_val: Maximum value
+            step: Step increment
+
+        Sets up slider to step by exact increments
+        Slider position directly represents step count (0, 1, 2, 3...)
+        """
+        num_steps = int((max_val - min_val) / step)
+        slider.setMinimum(0)
+        slider.setMaximum(num_steps)
+        slider.setSingleStep(1)
+
+    def _slider_pos_to_value(self, slider_pos, min_val, step):
+        """
+        PURPOSE: Convert slider position to actual value based on step
+        WHY: Slider position (0, 1, 2...) needs to map to actual values (min, min+step, min+2*step...)
+        WHEN: When reading slider value
+        SERVES: Converts discrete slider position to actual configuration value
+
+        Args:
+            slider_pos: Current slider position
+            min_val: Minimum value
+            step: Step increment
+
+        Returns:
+            Actual value at this position
+        """
+        return min_val + (slider_pos * step)
+
+    def _value_to_slider_pos(self, value, min_val, step):
+        """
+        PURPOSE: Convert actual value to slider position based on step
+        WHY: Actual value needs to map back to slider position for initialization
+        WHEN: When setting initial slider value from config
+        SERVES: Converts actual configuration value to discrete slider position
+        
+        Args:
+            value: Actual configuration value
+            min_val: Minimum value
+            step: Step increment
+        
+        Returns:
+            Slider position (0, 1, 2...)
+        """
+        return int((value - min_val) / step)
+
+    def _get_color_button_stylesheet(self, bg_color_hex, text_color, is_selected):
+        """
+        PURPOSE: Build consistent stylesheet for color buttons
+        WHY: Ensures all color buttons maintain consistent styling including rounded corners
+        WHEN: Called when creating or updating color button styles
+        SERVES: Single source of truth for color button appearance
+        
+        Args:
+            bg_color_hex: Background color in hex format
+            text_color: Text color (black or white)
+            is_selected: Whether button is currently selected
+        
+        Returns:
+            Complete stylesheet string with all properties
+        """
+        # Keep border width constant (4px) to prevent layout shift when selected
+        # Only change border color to indicate selection state
+        border_color = '#007AFF' if is_selected else '#ddd'
+        return f"""
+            QPushButton {{
+                background-color: {bg_color_hex};
+                color: {text_color};
+                font-size: 10px;
+                font-weight: bold;
+                padding: 8px 12px;
+                border: 4px solid {border_color};
+                border-radius: 6px;
+                min-width: 50px;
+            }}
+            QPushButton:hover {{
+                border: 4px solid #007AFF;
+                background-color: {bg_color_hex};
+            }}
+            QPushButton:pressed {{
+                border: 4px solid #0051d5;
+            }}
+        """
+        """
+        PURPOSE: Convert actual value to slider position based on step
+        WHY: Actual value needs to map back to slider position for initialization
+        WHEN: When setting initial slider value from config
+        SERVES: Converts actual configuration value to discrete slider position
+
+        Args:
+            value: Actual configuration value
+            min_val: Minimum value
+            step: Step increment
+
+        Returns:
+            Slider position (0, 1, 2...)
+        """
+        return int((value - min_val) / step)
+
     def __init__(self, config, main_window=None, scale_factor=1.0):
         super().__init__()
         self.config = config
@@ -223,6 +400,53 @@ class ConfTab(QWidget):
 
         gps_section = CollapsibleSection("GPS")
 
+        # ============================================
+        # === General group box (with 1px border) ===
+        # ============================================
+
+        general_box = QGroupBox("General")
+        general_box.setStyleSheet(SECTION_BOX_STYLESHEET)
+        general_layout = QVBoxLayout()
+        general_layout.setContentsMargins(10, 5, 10, 5)
+        general_layout.setSpacing(5)
+
+        # Polling interval slider
+        polling_layout = QHBoxLayout()
+        polling_label = QLabel("Polling Interval:")
+        polling_label.setStyleSheet("font-size: 12px; color: #333; min-width: 100px; border: none;")
+        polling_layout.addWidget(polling_label)
+
+        self.polling_interval_slider = QSlider(Qt.Horizontal)
+        # PURPOSE: Use universal step-based slider setup
+        # WHY: Respects GPS_GENERAL_POLLING_INTERVAL_STEP constant
+        # WHEN: During slider initialization
+        # SERVES: Exact step increments (1, 2, 3... seconds)
+        self._setup_step_slider(
+            self.polling_interval_slider,
+            self.GPS_GENERAL_POLLING_INTERVAL_MIN,
+            self.GPS_GENERAL_POLLING_INTERVAL_MAX,
+            self.GPS_GENERAL_POLLING_INTERVAL_STEP
+
+        )
+        self.polling_interval_slider.setTickPosition(QSlider.NoTicks)
+        self.polling_interval_slider.setStyleSheet(SLIDER_STYLESHEET)
+
+        polling_interval = self.config.get_int('gps', 'general', 'polling_interval', default=2)
+        slider_pos = self._value_to_slider_pos(polling_interval, self.GPS_GENERAL_POLLING_INTERVAL_MIN, self.GPS_GENERAL_POLLING_INTERVAL_STEP)
+        self.polling_interval_slider.setValue(slider_pos)
+
+        self.polling_interval_slider.valueChanged.connect(self.save_config)
+        polling_layout.addWidget(self.polling_interval_slider)
+
+        self.polling_interval_value = QLabel(f"{self._slider_pos_to_value(self.polling_interval_slider.value(), self.GPS_GENERAL_POLLING_INTERVAL_MIN, self.GPS_GENERAL_POLLING_INTERVAL_STEP)} s")
+        self.polling_interval_value.setStyleSheet("font-size: 12px; color: #007AFF; font-weight: bold; min-width: 50px; text-align: right; border: none;")
+        self.polling_interval_value.setAlignment(Qt.AlignRight)
+        self.polling_interval_slider.valueChanged.connect(lambda v: self.polling_interval_value.setText(f"{self._slider_pos_to_value(v, self.GPS_GENERAL_POLLING_INTERVAL_MIN, self.GPS_GENERAL_POLLING_INTERVAL_STEP)} s"))
+        polling_layout.addWidget(self.polling_interval_value)
+        general_layout.addLayout(polling_layout)
+
+        general_box.setLayout(general_layout)
+
         # ===============================================
         # === Coordinates group box (with 1px border) ===
         # ===============================================
@@ -252,20 +476,31 @@ class ConfTab(QWidget):
         font_layout.addWidget(font_label)
 
         self.font_size_slider = QSlider(Qt.Horizontal)
-        self.font_size_slider.setMinimum(60 * _get_slider_multiplier(60, 120))
-        self.font_size_slider.setMaximum(120 * _get_slider_multiplier(60, 120))
+        # PURPOSE: Use universal step-based slider with smooth dragging multiplier
+        # WHY: Respects GPS_COORDINATES_FONT_SIZE_STEP constant with smooth dragging
+        # WHEN: During slider initialization
+        # SERVES: Exact step increments (5px: 60, 65, 70, 75...) with smooth feel
+        self._setup_step_slider(
+            self.font_size_slider,
+            self.GPS_COORDINATES_FONT_SIZE_MIN,
+            self.GPS_COORDINATES_FONT_SIZE_MAX,
+            self.GPS_COORDINATES_FONT_SIZE_STEP
+
+        )
         self.font_size_slider.setTickPosition(QSlider.NoTicks)
         self.font_size_slider.setStyleSheet(SLIDER_STYLESHEET)
+
         font_size = self.config.get_int('gps', 'coordinates', 'font_size', default=65)
-        self.font_size_slider.setValue(font_size * _get_slider_multiplier(60, 120))
+        slider_pos = self._value_to_slider_pos(font_size, self.GPS_COORDINATES_FONT_SIZE_MIN, self.GPS_COORDINATES_FONT_SIZE_STEP)
+        self.font_size_slider.setValue(slider_pos)
 
         self.font_size_slider.valueChanged.connect(self.save_config)
         font_layout.addWidget(self.font_size_slider)
 
-        self.font_size_value = QLabel(f"{self.font_size_slider.value() // _get_slider_multiplier(60, 120)} px")
+        self.font_size_value = QLabel(f"{self._slider_pos_to_value(self.font_size_slider.value(), self.GPS_COORDINATES_FONT_SIZE_MIN, self.GPS_COORDINATES_FONT_SIZE_STEP)} px")
         self.font_size_value.setStyleSheet("font-size: 12px; color: #007AFF; font-weight: bold; min-width: 45px; text-align: right; border: none;")
         self.font_size_value.setAlignment(Qt.AlignRight)
-        self.font_size_slider.valueChanged.connect(lambda v: self.font_size_value.setText(f"{v // _get_slider_multiplier(60, 120)} px"))
+        self.font_size_slider.valueChanged.connect(lambda v: self.font_size_value.setText(f"{self._slider_pos_to_value(v, self.GPS_COORDINATES_FONT_SIZE_MIN, self.GPS_COORDINATES_FONT_SIZE_STEP)} px"))
         font_layout.addWidget(self.font_size_value)
         coord_layout.addLayout(font_layout)
 
@@ -290,7 +525,7 @@ class ConfTab(QWidget):
             btn = QPushButton(color_name.upper())
             text_color = '#000000' if color_name in ['yellow', 'white', 'cyan', 'lime'] else '#FFFFFF'
             is_selected = saved_coord_color == color_name
-            btn.setStyleSheet(get_button_stylesheet(color_hex, text_color, is_selected))
+            btn.setStyleSheet(self._get_color_button_stylesheet(color_hex, text_color, is_selected))
             btn.clicked.connect(lambda checked, c=color_name: self.set_coord_color(c))
             self.coord_color_buttons[color_name] = btn
             color_layout.addWidget(btn)
@@ -317,24 +552,34 @@ class ConfTab(QWidget):
         meta_font_layout.addWidget(meta_font_label)
 
         self.meta_font_size_slider = QSlider(Qt.Horizontal)
-        self.meta_font_size_slider.setMinimum(8 * _get_slider_multiplier(8, 48))
-        self.meta_font_size_slider.setMaximum(48 * _get_slider_multiplier(8, 48))
+        # PURPOSE: Use universal step-based slider with smooth dragging multiplier
+        # WHY: Respects GPS_METADATA_FONT_SIZE_STEP constant
+        # WHEN: During slider initialization
+        # SERVES: Exact step increments (2px: 8, 10, 12, 14...) with smooth feel
+        self._setup_step_slider(
+            self.meta_font_size_slider,
+            self.GPS_METADATA_FONT_SIZE_MIN,
+            self.GPS_METADATA_FONT_SIZE_MAX,
+            self.GPS_METADATA_FONT_SIZE_STEP
+
+        )
         self.meta_font_size_slider.setTickPosition(QSlider.NoTicks)
         self.meta_font_size_slider.setStyleSheet(SLIDER_STYLESHEET)
-        self.meta_font_size_slider._multiplier = _get_slider_multiplier(8, 48)
+
         try:
             meta_font_size = self.config.get_int('gps', 'metadata', 'font_size', default=12)
-            self.meta_font_size_slider.setValue(meta_font_size * _get_slider_multiplier(8, 48))
+            slider_pos = self._value_to_slider_pos(meta_font_size, self.GPS_METADATA_FONT_SIZE_MIN, self.GPS_METADATA_FONT_SIZE_STEP)
+            self.meta_font_size_slider.setValue(slider_pos)
         except:
-            self.meta_font_size_slider.setValue(12 * _get_slider_multiplier(8, 48))
+            self.meta_font_size_slider.setValue(0)
 
         self.meta_font_size_slider.valueChanged.connect(self.save_config)
         meta_font_layout.addWidget(self.meta_font_size_slider)
 
-        self.meta_font_size_value = QLabel(f"{self.meta_font_size_slider.value() // _get_slider_multiplier(8, 48)} px")
+        self.meta_font_size_value = QLabel(f"{self._slider_pos_to_value(self.meta_font_size_slider.value(), self.GPS_METADATA_FONT_SIZE_MIN, self.GPS_METADATA_FONT_SIZE_STEP)} px")
         self.meta_font_size_value.setStyleSheet("font-size: 12px; color: #007AFF; font-weight: bold; min-width: 45px; text-align: right; border: none;")
         self.meta_font_size_value.setAlignment(Qt.AlignRight)
-        self.meta_font_size_slider.valueChanged.connect(lambda v: self.meta_font_size_value.setText(f"{v // _get_slider_multiplier(8, 48)} px"))
+        self.meta_font_size_slider.valueChanged.connect(lambda v: self.meta_font_size_value.setText(f"{self._slider_pos_to_value(v, self.GPS_METADATA_FONT_SIZE_MIN, self.GPS_METADATA_FONT_SIZE_STEP)} px"))
         meta_font_layout.addWidget(self.meta_font_size_value)
         meta_layout.addLayout(meta_font_layout)
 
@@ -351,7 +596,7 @@ class ConfTab(QWidget):
             btn = QPushButton(color_name.upper())
             text_color = '#000000' if color_name in ['yellow', 'white', 'cyan', 'lime'] else '#FFFFFF'
             is_selected = saved_meta_color == color_name
-            btn.setStyleSheet(get_button_stylesheet(color_hex, text_color, is_selected))
+            btn.setStyleSheet(self._get_color_button_stylesheet(color_hex, text_color, is_selected))
             btn.clicked.connect(lambda checked, c=color_name: self.set_meta_color(c))
             self.meta_color_buttons[color_name] = btn
             meta_color_layout.addWidget(btn)
@@ -396,7 +641,7 @@ class ConfTab(QWidget):
 
             btn = QPushButton(color_name.upper())
             is_selected = saved_bg_color == color_name
-            btn.setStyleSheet(get_button_stylesheet(rgb_hex, '#FFFFFF', is_selected))
+            btn.setStyleSheet(self._get_color_button_stylesheet(rgb_hex, '#FFFFFF', is_selected))
             # Connect button click
             btn.clicked.connect(lambda checked, c=color_name: self.set_bg_color(c))
             self.bg_color_buttons[color_name] = btn
@@ -414,25 +659,38 @@ class ConfTab(QWidget):
 
         saved_brightness = self.config.get_int('gps', 'background', 'brightness', default=0)
         self.bg_brightness_slider = QSlider(Qt.Horizontal)
-        self.bg_brightness_slider.setMinimum(0 * _get_slider_multiplier(0, 100))
-        self.bg_brightness_slider.setMaximum(100 * _get_slider_multiplier(0, 100))
+        # PURPOSE: Use universal step-based slider with smooth dragging multiplier
+        # WHY: Respects GPS_BACKGROUND_BRIGHTNESS_STEP constant
+        # WHEN: During slider initialization
+        # SERVES: Exact step increments (10: 0, 10, 20, 30...) with smooth feel
+        self._setup_step_slider(
+            self.bg_brightness_slider,
+            self.GPS_BACKGROUND_BRIGHTNESS_MIN,
+            self.GPS_BACKGROUND_BRIGHTNESS_MAX,
+            self.GPS_BACKGROUND_BRIGHTNESS_STEP
+
+        )
         self.bg_brightness_slider.setTickPosition(QSlider.NoTicks)
         self.bg_brightness_slider.setStyleSheet(SLIDER_STYLESHEET)
-        self.bg_brightness_slider.setValue(saved_brightness * _get_slider_multiplier(0, 100))
+
+        saved_brightness = self.config.get_int('gps', 'background', 'brightness', default=0)
+        slider_pos = self._value_to_slider_pos(saved_brightness, self.GPS_BACKGROUND_BRIGHTNESS_MIN, self.GPS_BACKGROUND_BRIGHTNESS_STEP)
+        self.bg_brightness_slider.setValue(slider_pos)
         self.bg_brightness_slider.valueChanged.connect(self.on_bg_brightness_changed)
         self.bg_brightness_slider.valueChanged.connect(self.save_config)
         bg_slider_layout.addWidget(self.bg_brightness_slider)
 
-        self.bg_brightness_value = QLabel(f"{saved_brightness}")
+        self.bg_brightness_value = QLabel(f"{self._slider_pos_to_value(self.bg_brightness_slider.value(), self.GPS_BACKGROUND_BRIGHTNESS_MIN, self.GPS_BACKGROUND_BRIGHTNESS_STEP)}")
         self.bg_brightness_value.setStyleSheet("font-size: 12px; color: #007AFF; font-weight: bold; min-width: 45px; text-align: right; border: none;")
         self.bg_brightness_value.setAlignment(Qt.AlignRight)
-        self.bg_brightness_slider.valueChanged.connect(lambda v: self.bg_brightness_value.setText(str(v // _get_slider_multiplier(0, 100))))
+        self.bg_brightness_slider.valueChanged.connect(lambda v: self.bg_brightness_value.setText(str(self._slider_pos_to_value(v, self.GPS_BACKGROUND_BRIGHTNESS_MIN, self.GPS_BACKGROUND_BRIGHTNESS_STEP))))
         bg_slider_layout.addWidget(self.bg_brightness_value)
 
         bg_layout.addLayout(bg_slider_layout)
         bg_box.setLayout(bg_layout)
 
         # Add all GPS-related content to the GPS collapsible section
+        gps_section.add_to_layout(general_box)
         gps_section.add_to_layout(coord_box)
         gps_section.add_to_layout(meta_box)
         gps_section.add_to_layout(bg_box)
@@ -468,26 +726,31 @@ class ConfTab(QWidget):
         pan_step_layout.addWidget(pan_step_label)
 
         self.pan_step_pixels_slider = QSlider(Qt.Horizontal)
-        # Range 10-90 pixels (80 steps) → multiply by _get_slider_multiplier for ~1000 total steps
-        self.pan_step_pixels_slider.setMinimum(10 * _get_slider_multiplier(10, 90))
-        self.pan_step_pixels_slider.setMaximum(90 * _get_slider_multiplier(10, 90))
+        # PURPOSE: Use universal step-based slider with smooth dragging multiplier
+        # WHY: Respects MAP_GENERAL_PAN_STEP_STEP constant
+        # WHEN: During slider initialization
+        # SERVES: Exact step increments (5px: 10, 15, 20...) with smooth feel
+        self._setup_step_slider(
+            self.pan_step_pixels_slider,
+            self.MAP_GENERAL_PAN_STEP_MIN,
+            self.MAP_GENERAL_PAN_STEP_MAX,
+            self.MAP_GENERAL_PAN_STEP_STEP
+
+        )
         self.pan_step_pixels_slider.setTickPosition(QSlider.NoTicks)
         self.pan_step_pixels_slider.setStyleSheet(SLIDER_STYLESHEET)
+
         pan_step_pixels = self.config.get_int('map', 'general', 'pan_step_pixels', default=16)
-        self.pan_step_pixels_slider.setValue(pan_step_pixels * _get_slider_multiplier(10, 90))
+        slider_pos = self._value_to_slider_pos(pan_step_pixels, self.MAP_GENERAL_PAN_STEP_MIN, self.MAP_GENERAL_PAN_STEP_STEP)
+        self.pan_step_pixels_slider.setValue(slider_pos)
 
         self.pan_step_pixels_slider.valueChanged.connect(self.save_config)
         pan_step_layout.addWidget(self.pan_step_pixels_slider)
 
-        self.pan_step_pixels_value = QLabel(str(self.pan_step_pixels_slider.value() // _get_slider_multiplier(10, 90)) + " px")
+        self.pan_step_pixels_value = QLabel(f"{self._slider_pos_to_value(self.pan_step_pixels_slider.value(), self.MAP_GENERAL_PAN_STEP_MIN, self.MAP_GENERAL_PAN_STEP_STEP)} px")
         self.pan_step_pixels_value.setStyleSheet("font-size: 12px; color: #007AFF; font-weight: bold; min-width: 45px; text-align: right; border: none;")
         self.pan_step_pixels_value.setAlignment(Qt.AlignRight)
-        # Update label when slider changes - show value with "px" suffix
-        def update_pan_step_label(v):
-            multiplier = _get_slider_multiplier(10, 90)
-            value = v // multiplier
-            self.pan_step_pixels_value.setText(f"{value} px")
-        self.pan_step_pixels_slider.valueChanged.connect(update_pan_step_label)
+        self.pan_step_pixels_slider.valueChanged.connect(lambda v: self.pan_step_pixels_value.setText(f"{self._slider_pos_to_value(v, self.MAP_GENERAL_PAN_STEP_MIN, self.MAP_GENERAL_PAN_STEP_STEP)} px"))
         pan_step_layout.addWidget(self.pan_step_pixels_value)
         general_layout.addLayout(pan_step_layout)
 
@@ -561,32 +824,11 @@ class ConfTab(QWidget):
         }
 
         for color_name, color_hex in rec_colors.items():
-            btn = QPushButton()
+            btn = QPushButton(color_name.upper())
             text_color = '#000000' if color_name in ['YELLOW', 'CYAN'] else '#FFFFFF'
             is_selected = saved_rec_color == color_name
-            btn.setMinimumWidth(60)
-            btn.setMaximumWidth(60)
-            btn.setFixedHeight(30)
-            # Use narrow stylesheet without min/max width constraints
-            stylesheet = f"""
-                QPushButton {{
-                    background-color: {color_hex};
-                    color: {text_color};
-                    font-size: 10px;
-                    font-weight: bold;
-                    padding: 6px 2px;
-                    border: {'4px solid #007AFF' if is_selected else '2px solid #ddd'};
-                    border-radius: 4px;
-                }}
-                QPushButton:hover {{
-                    border: 3px solid #007AFF;
-                    background-color: {color_hex};
-                }}
-                QPushButton:pressed {{
-                    border: 4px solid #0051d5;
-                }}
-            """
-            btn.setStyleSheet(stylesheet)
+            # Use unified stylesheet template
+            btn.setStyleSheet(self._get_color_button_stylesheet(color_hex, text_color, is_selected))
             btn.clicked.connect(lambda checked, c=color_name: self.on_rec_color_selected(c))
             self.rec_color_buttons[color_name] = btn
             color_layout.addWidget(btn)
@@ -605,26 +847,31 @@ class ConfTab(QWidget):
         path_width_layout.addWidget(path_width_label)
 
         self.path_width_slider = QSlider(Qt.Horizontal)
-        # Range 1-8 (7 steps) → multiply by _get_slider_multiplier for ~1000 total steps
-        self.path_width_slider.setMinimum(1 * _get_slider_multiplier(1, 8))
-        self.path_width_slider.setMaximum(8 * _get_slider_multiplier(1, 8))
+        # PURPOSE: Use universal step-based slider with smooth dragging multiplier
+        # WHY: Respects MAP_RECORD_PATH_WIDTH_STEP constant
+        # WHEN: During slider initialization
+        # SERVES: Exact step increments (1px: 1, 2, 3...) with smooth feel
+        self._setup_step_slider(
+            self.path_width_slider,
+            self.MAP_RECORD_PATH_WIDTH_MIN,
+            self.MAP_RECORD_PATH_WIDTH_MAX,
+            self.MAP_RECORD_PATH_WIDTH_STEP
+
+        )
         self.path_width_slider.setTickPosition(QSlider.NoTicks)
         self.path_width_slider.setStyleSheet(SLIDER_STYLESHEET)
+
         path_width = self.config.get_int('map', 'record', 'path_width', default=1)
-        self.path_width_slider.setValue(path_width * _get_slider_multiplier(1, 8))
+        slider_pos = self._value_to_slider_pos(path_width, self.MAP_RECORD_PATH_WIDTH_MIN, self.MAP_RECORD_PATH_WIDTH_STEP)
+        self.path_width_slider.setValue(slider_pos)
 
         self.path_width_slider.valueChanged.connect(self.save_config)
         path_width_layout.addWidget(self.path_width_slider)
 
-        self.path_width_value = QLabel(str(self.path_width_slider.value() // _get_slider_multiplier(1, 8)) + " px")
+        self.path_width_value = QLabel(f"{self._slider_pos_to_value(self.path_width_slider.value(), self.MAP_RECORD_PATH_WIDTH_MIN, self.MAP_RECORD_PATH_WIDTH_STEP)} px")
         self.path_width_value.setStyleSheet("font-size: 12px; color: #007AFF; font-weight: bold; min-width: 45px; text-align: right; border: none;")
         self.path_width_value.setAlignment(Qt.AlignRight)
-        # Update label when slider changes - show value with "px" suffix
-        def update_path_width_label(v):
-            multiplier = _get_slider_multiplier(1, 8)
-            value = v // multiplier
-            self.path_width_value.setText(f"{value} px")
-        self.path_width_slider.valueChanged.connect(update_path_width_label)
+        self.path_width_slider.valueChanged.connect(lambda v: self.path_width_value.setText(f"{self._slider_pos_to_value(v, self.MAP_RECORD_PATH_WIDTH_MIN, self.MAP_RECORD_PATH_WIDTH_STEP)} px"))
         path_width_layout.addWidget(self.path_width_value)
         record_layout.addLayout(path_width_layout)
 
@@ -638,26 +885,31 @@ class ConfTab(QWidget):
         radius_layout.addWidget(radius_label)
 
         self.position_radius_slider = QSlider(Qt.Horizontal)
-        # Range 1-10 (9 steps) → multiply by _get_slider_multiplier for ~1000 total steps
-        self.position_radius_slider.setMinimum(1 * _get_slider_multiplier(1, 10))
-        self.position_radius_slider.setMaximum(10 * _get_slider_multiplier(1, 10))
+        # PURPOSE: Use universal step-based slider with smooth dragging multiplier
+        # WHY: Respects MAP_RECORD_POSITION_RADIUS_STEP constant
+        # WHEN: During slider initialization
+        # SERVES: Exact step increments (1px: 1, 2, 3...) with smooth feel
+        self._setup_step_slider(
+            self.position_radius_slider,
+            self.MAP_RECORD_POSITION_RADIUS_MIN,
+            self.MAP_RECORD_POSITION_RADIUS_MAX,
+            self.MAP_RECORD_POSITION_RADIUS_STEP
+
+        )
         self.position_radius_slider.setTickPosition(QSlider.NoTicks)
         self.position_radius_slider.setStyleSheet(SLIDER_STYLESHEET)
+
         position_radius = self.config.get_int('map', 'record', 'position_radius', default=2)
-        self.position_radius_slider.setValue(position_radius * _get_slider_multiplier(1, 10))
+        slider_pos = self._value_to_slider_pos(position_radius, self.MAP_RECORD_POSITION_RADIUS_MIN, self.MAP_RECORD_POSITION_RADIUS_STEP)
+        self.position_radius_slider.setValue(slider_pos)
 
         self.position_radius_slider.valueChanged.connect(self.save_config)
         radius_layout.addWidget(self.position_radius_slider)
 
-        self.position_radius_value = QLabel(str(self.position_radius_slider.value() // _get_slider_multiplier(1, 10)) + " px")
+        self.position_radius_value = QLabel(f"{self._slider_pos_to_value(self.position_radius_slider.value(), self.MAP_RECORD_POSITION_RADIUS_MIN, self.MAP_RECORD_POSITION_RADIUS_STEP)} px")
         self.position_radius_value.setStyleSheet("font-size: 12px; color: #007AFF; font-weight: bold; min-width: 45px; text-align: right; border: none;")
         self.position_radius_value.setAlignment(Qt.AlignRight)
-        # Update label when slider changes - show value with "px" suffix
-        def update_position_radius_label(v):
-            multiplier = _get_slider_multiplier(1, 10)
-            value = v // multiplier
-            self.position_radius_value.setText(f"{value} px")
-        self.position_radius_slider.valueChanged.connect(update_position_radius_label)
+        self.position_radius_slider.valueChanged.connect(lambda v: self.position_radius_value.setText(f"{self._slider_pos_to_value(v, self.MAP_RECORD_POSITION_RADIUS_MIN, self.MAP_RECORD_POSITION_RADIUS_STEP)} px"))
         radius_layout.addWidget(self.position_radius_value)
         record_layout.addLayout(radius_layout)
 
@@ -671,25 +923,31 @@ class ConfTab(QWidget):
         pos_font_layout.addWidget(pos_font_label)
 
         self.position_font_size_slider = QSlider(Qt.Horizontal)
-        self.position_font_size_slider.setMinimum(6 * _get_slider_multiplier(6, 16))
-        self.position_font_size_slider.setMaximum(16 * _get_slider_multiplier(6, 16))
+        # PURPOSE: Use universal step-based slider with smooth dragging multiplier
+        # WHY: Respects MAP_RECORD_POSITION_FONT_SIZE_STEP constant
+        # WHEN: During slider initialization
+        # SERVES: Exact step increments (1pt: 6, 7, 8...) with smooth feel
+        self._setup_step_slider(
+            self.position_font_size_slider,
+            self.MAP_RECORD_POSITION_FONT_SIZE_MIN,
+            self.MAP_RECORD_POSITION_FONT_SIZE_MAX,
+            self.MAP_RECORD_POSITION_FONT_SIZE_STEP
+
+        )
         self.position_font_size_slider.setTickPosition(QSlider.NoTicks)
         self.position_font_size_slider.setStyleSheet(SLIDER_STYLESHEET)
+
         position_font_size = self.config.get_int('map', 'record', 'position_font_size', default=8)
-        self.position_font_size_slider.setValue(position_font_size * _get_slider_multiplier(6, 16))
+        slider_pos = self._value_to_slider_pos(position_font_size, self.MAP_RECORD_POSITION_FONT_SIZE_MIN, self.MAP_RECORD_POSITION_FONT_SIZE_STEP)
+        self.position_font_size_slider.setValue(slider_pos)
 
         self.position_font_size_slider.valueChanged.connect(self.save_config)
         pos_font_layout.addWidget(self.position_font_size_slider)
 
-        self.position_font_size_value = QLabel(str(self.position_font_size_slider.value() // _get_slider_multiplier(6, 16)) + " pt")
+        self.position_font_size_value = QLabel(f"{self._slider_pos_to_value(self.position_font_size_slider.value(), self.MAP_RECORD_POSITION_FONT_SIZE_MIN, self.MAP_RECORD_POSITION_FONT_SIZE_STEP)} pt")
         self.position_font_size_value.setStyleSheet("font-size: 12px; color: #007AFF; font-weight: bold; min-width: 45px; text-align: right; border: none;")
         self.position_font_size_value.setAlignment(Qt.AlignRight)
-        # Update label when slider changes - show value with "pt" suffix
-        def update_position_font_size_label(v):
-            multiplier = _get_slider_multiplier(6, 16)
-            value = v // multiplier
-            self.position_font_size_value.setText(f"{value} pt")
-        self.position_font_size_slider.valueChanged.connect(update_position_font_size_label)
+        self.position_font_size_slider.valueChanged.connect(lambda v: self.position_font_size_value.setText(f"{self._slider_pos_to_value(v, self.MAP_RECORD_POSITION_FONT_SIZE_MIN, self.MAP_RECORD_POSITION_FONT_SIZE_STEP)} pt"))
         pos_font_layout.addWidget(self.position_font_size_value)
         record_layout.addLayout(pos_font_layout)
 
@@ -728,21 +986,33 @@ class ConfTab(QWidget):
 
         saved_grace_period = self.config.get_int('cam', 'general', 'no_signal_grace_period', default=10)
         self.grace_period_slider = QSlider(Qt.Horizontal)
-        self.grace_period_slider.setMinimum(1 * _get_slider_multiplier(1, 60))
-        self.grace_period_slider.setMaximum(60 * _get_slider_multiplier(1, 60))
+        # PURPOSE: Use universal step-based slider with smooth dragging multiplier
+        # WHY: Respects CAM_GENERAL_GRACE_PERIOD_STEP constant
+        # WHEN: During slider initialization
+        # SERVES: Exact step increments (5s: 1, 6, 11, 16...) with smooth feel
+        self._setup_step_slider(
+            self.grace_period_slider,
+            self.CAM_GENERAL_GRACE_PERIOD_MIN,
+            self.CAM_GENERAL_GRACE_PERIOD_MAX,
+            self.CAM_GENERAL_GRACE_PERIOD_STEP
+
+        )
         self.grace_period_slider.setTickPosition(QSlider.NoTicks)
         self.grace_period_slider.setStyleSheet(SLIDER_STYLESHEET)
+
+        slider_pos = self._value_to_slider_pos(saved_grace_period, self.CAM_GENERAL_GRACE_PERIOD_MIN, self.CAM_GENERAL_GRACE_PERIOD_STEP)
         self.grace_period_slider.blockSignals(True)
-        self.grace_period_slider.setValue(saved_grace_period * _get_slider_multiplier(1, 60))
+        self.grace_period_slider.setValue(slider_pos)
         self.grace_period_slider.blockSignals(False)
+
         self.grace_period_slider.valueChanged.connect(self.on_grace_period_changed)
         self.grace_period_slider.valueChanged.connect(self.on_grace_period_released)
         grace_period_layout.addWidget(self.grace_period_slider)
 
-        self.grace_period_value = QLabel(f"{saved_grace_period} s")
+        self.grace_period_value = QLabel(f"{self._slider_pos_to_value(self.grace_period_slider.value(), self.CAM_GENERAL_GRACE_PERIOD_MIN, self.CAM_GENERAL_GRACE_PERIOD_STEP)} s")
         self.grace_period_value.setStyleSheet("font-size: 12px; color: #007AFF; font-weight: bold; min-width: 45px; text-align: right; border: none;")
         self.grace_period_value.setAlignment(Qt.AlignRight)
-        self.grace_period_slider.valueChanged.connect(lambda v: self.grace_period_value.setText(f"{v // _get_slider_multiplier(1, 60)} s"))
+        self.grace_period_slider.valueChanged.connect(lambda v: self.grace_period_value.setText(f"{self._slider_pos_to_value(v, self.CAM_GENERAL_GRACE_PERIOD_MIN, self.CAM_GENERAL_GRACE_PERIOD_STEP)} s"))
         grace_period_layout.addWidget(self.grace_period_value)
 
         general_cam_layout.addLayout(grace_period_layout)
@@ -766,20 +1036,32 @@ class ConfTab(QWidget):
 
         saved_label_font_size = self.config.get_int('cam', 'label', 'font_size', default=16)
         self.camera_label_font_size_slider = QSlider(Qt.Horizontal)
-        self.camera_label_font_size_slider.setMinimum(8 * _get_slider_multiplier(8, 32))
-        self.camera_label_font_size_slider.setMaximum(32 * _get_slider_multiplier(8, 32))
+        # PURPOSE: Use universal step-based slider with smooth dragging multiplier
+        # WHY: Respects CAM_LABEL_FONT_SIZE_STEP constant
+        # WHEN: During slider initialization
+        # SERVES: Exact step increments (2px: 8, 10, 12...) with smooth feel
+        self._setup_step_slider(
+            self.camera_label_font_size_slider,
+            self.CAM_LABEL_FONT_SIZE_MIN,
+            self.CAM_LABEL_FONT_SIZE_MAX,
+            self.CAM_LABEL_FONT_SIZE_STEP
+
+        )
         self.camera_label_font_size_slider.setTickPosition(QSlider.NoTicks)
         self.camera_label_font_size_slider.setStyleSheet(SLIDER_STYLESHEET)
+
+        slider_pos = self._value_to_slider_pos(saved_label_font_size, self.CAM_LABEL_FONT_SIZE_MIN, self.CAM_LABEL_FONT_SIZE_STEP)
         self.camera_label_font_size_slider.blockSignals(True)
-        self.camera_label_font_size_slider.setValue(saved_label_font_size * _get_slider_multiplier(8, 32))
+        self.camera_label_font_size_slider.setValue(slider_pos)
         self.camera_label_font_size_slider.blockSignals(False)
+
         self.camera_label_font_size_slider.valueChanged.connect(self.save_config)
         font_size_layout.addWidget(self.camera_label_font_size_slider)
 
-        self.camera_label_font_size_value = QLabel(f"{saved_label_font_size} px")
+        self.camera_label_font_size_value = QLabel(f"{self._slider_pos_to_value(self.camera_label_font_size_slider.value(), self.CAM_LABEL_FONT_SIZE_MIN, self.CAM_LABEL_FONT_SIZE_STEP)} px")
         self.camera_label_font_size_value.setStyleSheet("font-size: 12px; color: #007AFF; font-weight: bold; min-width: 45px; text-align: right; border: none;")
         self.camera_label_font_size_value.setAlignment(Qt.AlignRight)
-        self.camera_label_font_size_slider.valueChanged.connect(lambda v: self.camera_label_font_size_value.setText(f"{v // _get_slider_multiplier(8, 32)} px"))
+        self.camera_label_font_size_slider.valueChanged.connect(lambda v: self.camera_label_font_size_value.setText(f"{self._slider_pos_to_value(v, self.CAM_LABEL_FONT_SIZE_MIN, self.CAM_LABEL_FONT_SIZE_STEP)} px"))
         font_size_layout.addWidget(self.camera_label_font_size_value)
         label_layout.addLayout(font_size_layout)
 
@@ -790,14 +1072,15 @@ class ConfTab(QWidget):
         color_layout.addWidget(color_label)
 
         saved_label_color = self.config.get_str('cam', 'label', 'color', default='white')
+        self.selected_camera_label_color = saved_label_color  # Initialize for save_config()
         self.camera_label_color_buttons = {}
         colors = {'white': '#FFFFFF', 'yellow': '#FFFF00', 'cyan': '#00FFFF', 'lime': '#00FF00', 'red': '#FF0000'}
 
         for color_name, color_hex in colors.items():
-            btn = QPushButton(color_name.capitalize())
+            btn = QPushButton(color_name.upper())
             is_selected = saved_label_color == color_name
             text_color = '#000000' if color_name in ['white', 'yellow', 'cyan', 'lime'] else '#FFFFFF'
-            btn.setStyleSheet(get_button_stylesheet(color_hex, text_color, is_selected))
+            btn.setStyleSheet(self._get_color_button_stylesheet(color_hex, text_color, is_selected))
             btn.clicked.connect(lambda checked, c=color_name: self.set_camera_label_color(c))
             self.camera_label_color_buttons[color_name] = btn
             color_layout.addWidget(btn)
@@ -1021,28 +1304,13 @@ class ConfTab(QWidget):
         return (r, g, b)
 
     def on_rec_color_selected(self, color_name):
-        """Handle recording path color selection"""
-        # Stylesheet for color buttons (no min/max width constraints)
-        def get_color_button_stylesheet(bg_color_hex, text_color, is_selected):
-            return f"""
-                QPushButton {{
-                    background-color: {bg_color_hex};
-                    color: {text_color};
-                    font-size: 10px;
-                    font-weight: bold;
-                    padding: 6px 2px;
-                    border: {'4px solid #007AFF' if is_selected else '2px solid #ddd'};
-                    border-radius: 4px;
-                }}
-                QPushButton:hover {{
-                    border: 3px solid #007AFF;
-                    background-color: {bg_color_hex};
-                }}
-                QPushButton:pressed {{
-                    border: 4px solid #0051d5;
-                }}
-            """
-
+        """Handle recording path color selection
+        
+        PURPOSE: Update map.record.path_color buttons with unified styling template
+        WHY: Prevents style loss when updating; maintains rounded corners and sizing
+        WHEN: User clicks a recording path color button
+        SERVES: Consistent color button appearance across all CONF tab sections
+        """
         # Update all color buttons
         rec_colors = {
             'RED': '#FF0000', 'BLUE': '#0000FF', 'GREEN': '#00FF00', 'YELLOW': '#FFFF00',
@@ -1051,8 +1319,9 @@ class ConfTab(QWidget):
 
         for c, btn in self.rec_color_buttons.items():
             is_selected = (c == color_name)
+            # Use black text for light colors, white for dark colors (matches GPS/CAMERA template)
             text_color = '#000000' if c in ['YELLOW', 'CYAN'] else '#FFFFFF'
-            btn.setStyleSheet(get_color_button_stylesheet(rec_colors[c], text_color, is_selected))
+            btn.setStyleSheet(self._get_color_button_stylesheet(rec_colors[c], text_color, is_selected))
 
         self.selected_rec_color = color_name
         print(f"[CONF] Selected recording path color: {color_name}")
@@ -1109,24 +1378,8 @@ class ConfTab(QWidget):
         for name, btn in self.coord_color_buttons.items():
             color_hex = colors[name]
             text_color = '#000000' if name in ['yellow', 'white', 'cyan', 'lime'] else '#FFFFFF'
-            border = '#000000' if name == color_name else '#ccc'
-            border_width = '3px' if name == color_name else '2px'
-
-            btn.setStyleSheet(f"""
-                QPushButton {{
-                    background-color: {color_hex};
-                    color: {text_color};
-                    font-size: 11px;
-                    font-weight: bold;
-                    padding: 8px 12px;
-                    border: {border_width} solid {border};
-                    border-radius: 4px;
-                    min-width: 60px;
-                }}
-                QPushButton:pressed {{
-                    border: 3px solid #333;
-                }}
-            """)
+            is_selected = name == color_name
+            btn.setStyleSheet(self._get_color_button_stylesheet(color_hex, text_color, is_selected))
 
         self.save_config()
 
@@ -1147,24 +1400,8 @@ class ConfTab(QWidget):
         for name, btn in self.meta_color_buttons.items():
             color_hex = colors[name]
             text_color = '#000000' if name in ['yellow', 'white', 'cyan', 'lime'] else '#FFFFFF'
-            border = '#000000' if name == color_name else '#ccc'
-            border_width = '3px' if name == color_name else '2px'
-
-            btn.setStyleSheet(f"""
-                QPushButton {{
-                    background-color: {color_hex};
-                    color: {text_color};
-                    font-size: 11px;
-                    font-weight: bold;
-                    padding: 8px 12px;
-                    border: {border_width} solid {border};
-                    border-radius: 4px;
-                    min-width: 60px;
-                }}
-                QPushButton:pressed {{
-                    border: 3px solid #333;
-                }}
-            """)
+            is_selected = name == color_name
+            btn.setStyleSheet(self._get_color_button_stylesheet(color_hex, text_color, is_selected))
 
         self.save_config()
 
@@ -1184,24 +1421,8 @@ class ConfTab(QWidget):
             hsv = bg_colors[name]
             rgb_max = self.hsv_to_rgb(hsv[0], hsv[1], hsv[2])
             rgb_hex = f"#{rgb_max[0]:02x}{rgb_max[1]:02x}{rgb_max[2]:02x}"
-            border = '#FFFFFF' if name == color_name else '#ccc'
-            border_width = '3px' if name == color_name else '2px'
-
-            btn.setStyleSheet(f"""
-                QPushButton {{
-                    background-color: {rgb_hex};
-                    color: #FFFFFF;
-                    font-size: 10px;
-                    font-weight: bold;
-                    padding: 8px 15px;
-                    border: {border_width} solid {border};
-                    border-radius: 3px;
-                    min-width: 70px;
-                }}
-                QPushButton:pressed {{
-                    border: 3px solid #FFF;
-                }}
-            """)
+            is_selected = name == color_name
+            btn.setStyleSheet(self._get_color_button_stylesheet(rgb_hex, '#FFFFFF', is_selected))
 
         self.save_config()
         self.update_coords_background()
@@ -1215,10 +1436,10 @@ class ConfTab(QWidget):
         actual_brightness = value // _get_slider_multiplier(0, 100)
         self.bg_brightness_value.setText(str(actual_brightness))
         self.update_coords_background()
-
     def on_grace_period_changed(self, value):
         """Handle grace period slider change - update display value"""
-        self.grace_period_value.setText(f"{value // _get_slider_multiplier(1, 60)}s")
+        actual_value = self._slider_pos_to_value(value, self.CAM_GENERAL_GRACE_PERIOD_MIN, self.CAM_GENERAL_GRACE_PERIOD_STEP)
+        self.grace_period_value.setText(f"{actual_value}s")
 
     def on_grace_period_released(self):
         """Handle grace period slider release - save to config immediately"""
@@ -1227,42 +1448,38 @@ class ConfTab(QWidget):
         # WHY: Config migrated from INI (CFG) to YAML with hierarchical keys
         # WHEN: Called when user releases grace period slider
         # SERVES: Persist camera no-signal grace period setting
-        self.config.set_value('cam', 'general', 'no_signal_grace_period', value=value // _get_slider_multiplier(1, 60))
+        actual_value = self._slider_pos_to_value(value, self.CAM_GENERAL_GRACE_PERIOD_MIN, self.CAM_GENERAL_GRACE_PERIOD_STEP)
+        self.config.set_value('cam', 'general', 'no_signal_grace_period', value=actual_value)
 
     def set_camera_label_color(self, color_name):
-        """Set camera label color and update button styling"""
+        """Set camera label color and update button styling
+        
+        PURPOSE: Update cam.label.color buttons with unified styling template
+        WHY: Prevents style loss when updating; maintains rounded corners and sizing
+        WHEN: User clicks a camera label color button
+        SERVES: Consistent color button appearance across all CONF tab sections
+        """
+        self.selected_camera_label_color = color_name
+        
         # Update button styling
         colors = {'white': '#FFFFFF', 'yellow': '#FFFF00', 'cyan': '#00FFFF', 'lime': '#00FF00', 'red': '#FF0000'}
 
         for name, btn in self.camera_label_color_buttons.items():
             color_hex = colors[name]
             text_color = '#000000' if name in ['white', 'yellow', 'cyan', 'lime'] else '#FFFFFF'
-            border = '#000000' if name == color_name else '#ccc'
-            border_width = '3px' if name == color_name else '2px'
-
-            btn.setStyleSheet(f"""
-                QPushButton {{
-                    background-color: {color_hex};
-                    color: {text_color};
-                    font-size: 11px;
-                    font-weight: bold;
-                    padding: 6px 10px;
-                    border: {border_width} solid {border};
-                    border-radius: 4px;
-                    min-width: 50px;
-                }}
-            """)
+            is_selected = name == color_name
+            btn.setStyleSheet(self._get_color_button_stylesheet(color_hex, text_color, is_selected))
 
         self.save_config()
 
     def update_coords_background(self):
         """Handle background brightness/color change in CONF tab
-        
+
         PURPOSE: Called when user changes background brightness/color in CONF tab
         WHY: Config migrated to YAML, need to sync changes across tabs
         WHEN: When user drags brightness slider or changes color in CONF tab
         SERVES: Save config and update GPS tab on next manual switch to GPS tab
-        
+
         NOTE: GPS tab background is updated when user clicks to GPS tab (via on_tab_shown).
               Real-time preview would require complex container management.
         """
@@ -1418,27 +1635,36 @@ class ConfTab(QWidget):
         # WHEN: Called whenever any setting changes (slider, color, toggle, etc.)
         # SERVES: Automatic config persistence without manual save button
 
+        # GPS polling interval - convert slider position to actual value
+        polling_slider_pos = self.polling_interval_slider.value()
+        polling_interval = self._slider_pos_to_value(polling_slider_pos, self.GPS_GENERAL_POLLING_INTERVAL_MIN, self.GPS_GENERAL_POLLING_INTERVAL_STEP)
+        self.config.set_value('gps', 'general', 'polling_interval', value=polling_interval)
+
         # DMS decimals
         self.config.set_value('gps', 'coordinates', 'show_dms_decimals', value=self.dms_switch.isChecked())
 
-        # Coordinate font size (divide by multiplier)
-        self.config.set_value('gps', 'coordinates', 'font_size', value=self.font_size_slider.value() // _get_slider_multiplier(60, 120))
+        # Coordinate font size - convert slider position to actual value
+        coord_font_size = self._slider_pos_to_value(self.font_size_slider.value(), self.GPS_COORDINATES_FONT_SIZE_MIN, self.GPS_COORDINATES_FONT_SIZE_STEP)
+        self.config.set_value('gps', 'coordinates', 'font_size', value=coord_font_size)
 
         # Coordinate color
         self.config.set_value('gps', 'coordinates', 'color', value=self.selected_coord_color)
 
-        # Metadata font size (divide by multiplier)
-        self.config.set_value('gps', 'metadata', 'font_size', value=self.meta_font_size_slider.value() // _get_slider_multiplier(8, 48))
+        # Metadata font size - convert slider position to actual value
+        meta_font_size = self._slider_pos_to_value(self.meta_font_size_slider.value(), self.GPS_METADATA_FONT_SIZE_MIN, self.GPS_METADATA_FONT_SIZE_STEP)
+        self.config.set_value('gps', 'metadata', 'font_size', value=meta_font_size)
 
         # Metadata color
         self.config.set_value('gps', 'metadata', 'color', value=self.selected_meta_color)
 
-        # Background color and brightness
+        # Background color and brightness - convert slider position to actual value
         self.config.set_value('gps', 'background', 'color', value=self.selected_bg_color)
-        self.config.set_value('gps', 'background', 'brightness', value=self.bg_brightness_slider.value() // _get_slider_multiplier(0, 100))
+        bg_brightness = self._slider_pos_to_value(self.bg_brightness_slider.value(), self.GPS_BACKGROUND_BRIGHTNESS_MIN, self.GPS_BACKGROUND_BRIGHTNESS_STEP)
+        self.config.set_value('gps', 'background', 'brightness', value=bg_brightness)
 
         # Map pan step
-        self.config.set_value('map', 'general', 'pan_step_pixels', value=self.pan_step_pixels_slider.value() // _get_slider_multiplier(10, 90))
+        pan_step_value = self._slider_pos_to_value(self.pan_step_pixels_slider.value(), self.MAP_GENERAL_PAN_STEP_MIN, self.MAP_GENERAL_PAN_STEP_STEP)
+        self.config.set_value('map', 'general', 'pan_step_pixels', value=pan_step_value)
 
         # Map recording settings
         # PURPOSE: Save time-based sampling as integer (strip 's' suffix)
@@ -1448,17 +1674,29 @@ class ConfTab(QWidget):
         time_value = int(self.selected_time.rstrip('s'))
         self.config.set_value('map', 'record', 'time_based_sampling', value=time_value)
         self.config.set_value('map', 'record', 'path_color', value=self.selected_rec_color)
-        self.config.set_value('map', 'record', 'position_radius', value=self.position_radius_slider.value() // _get_slider_multiplier(1, 10))
-        self.config.set_value('map', 'record', 'position_font_size', value=self.position_font_size_slider.value() // _get_slider_multiplier(6, 16))
-        self.config.set_value('map', 'record', 'path_width', value=self.path_width_slider.value() // _get_slider_multiplier(1, 8))
+
+        # Position radius - convert slider position to actual value
+        position_radius_value = self._slider_pos_to_value(self.position_radius_slider.value(), self.MAP_RECORD_POSITION_RADIUS_MIN, self.MAP_RECORD_POSITION_RADIUS_STEP)
+        self.config.set_value('map', 'record', 'position_radius', value=position_radius_value)
+
+        # Position font size - convert slider position to actual value
+        position_font_size_value = self._slider_pos_to_value(self.position_font_size_slider.value(), self.MAP_RECORD_POSITION_FONT_SIZE_MIN, self.MAP_RECORD_POSITION_FONT_SIZE_STEP)
+        self.config.set_value('map', 'record', 'position_font_size', value=position_font_size_value)
+
+        # Path width - convert slider position to actual value
+        path_width_value = self._slider_pos_to_value(self.path_width_slider.value(), self.MAP_RECORD_PATH_WIDTH_MIN, self.MAP_RECORD_PATH_WIDTH_STEP)
+        self.config.set_value('map', 'record', 'path_width', value=path_width_value)
 
         # Camera settings (label font size and color)
-        self.config.set_value('cam', 'label', 'font_size', value=self.camera_label_font_size_slider.value() // _get_slider_multiplier(8, 32))
-        
-        # Find selected camera label color
-        for color_name, btn in self.camera_label_color_buttons.items():
-            if '3px solid' in btn.styleSheet():
-                self.config.set_value('cam', 'label', 'color', value=color_name)
-                break
+        # Camera label font size - convert slider position to actual value
+        camera_label_font_size_value = self._slider_pos_to_value(self.camera_label_font_size_slider.value(), self.CAM_LABEL_FONT_SIZE_MIN, self.CAM_LABEL_FONT_SIZE_STEP)
+        self.config.set_value('cam', 'label', 'font_size', value=camera_label_font_size_value)
+
+        # Save selected camera label color
+        # PURPOSE: Persist camera label color selection to config
+        # WHY: set_camera_label_color() sets self.selected_camera_label_color when user clicks
+        # WHEN: Called on every config save to persist user's color choice
+        # SERVES: Save camera label color to YAML config file
+        self.config.set_value('cam', 'label', 'color', value=self.selected_camera_label_color)
 
 
