@@ -9,7 +9,7 @@ from PyQt5.QtWidgets import (
 )
 from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QFont
-from .utils import ToggleSwitchWidget
+from .utils import ToggleSwitchWidget, VERTICAL_SCROLLBAR_STYLESHEET
 
 
 class PathsTab(QWidget):
@@ -108,47 +108,7 @@ class PathsTab(QWidget):
         # Paths list with scroll area - should expand to fill available space
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
-        scroll.setStyleSheet("""
-            QScrollArea {
-                background-color: #f5f5f5;
-                border: none;
-            }
-            QScrollBar:vertical {
-                border: none;
-                background-color: #f5f5f5;
-                width: 20px;
-                margin: 0px;
-            }
-            QScrollBar::handle:vertical {
-                background-color: #007AFF;
-                border: 1px solid #0051d5;
-                border-radius: 8px;
-                min-height: 30px;
-                margin: 3px 2px;
-            }
-            QScrollBar::handle:vertical:hover {
-                background-color: #0051d5;
-                border: 1px solid #003d9e;
-            }
-            QScrollBar::handle:vertical:pressed {
-                background-color: #003d9e;
-                border: 1px solid #002570;
-            }
-            QScrollBar::up-arrow:vertical {
-                width: 0px;
-                height: 0px;
-            }
-            QScrollBar::down-arrow:vertical {
-                width: 0px;
-                height: 0px;
-            }
-            QScrollBar::add-line:vertical {
-                height: 0px;
-            }
-            QScrollBar::sub-line:vertical {
-                height: 0px;
-            }
-        """)
+        scroll.setStyleSheet(VERTICAL_SCROLLBAR_STYLESHEET)
         
         self.paths_container = QWidget()
         self.paths_layout = QVBoxLayout()

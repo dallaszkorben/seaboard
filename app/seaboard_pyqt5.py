@@ -54,6 +54,7 @@ from tabs.map_tab import MapTab
 from tabs.paths_tab import PathsTab
 from tabs.gps_tab import GPSTab
 from tabs.exit_tab import ExitTab
+from tabs.utils import HORIZONTAL_SLIDER_STYLESHEET
 from camera_manager import start_new_cameras, stop_all_cameras, pause_all_cameras, resume_all_cameras
 
 # Inject log function into map_tab to avoid circular imports
@@ -233,36 +234,6 @@ def _darken_color(hex_color, amount):
     return f'#{r:02x}{g:02x}{b:02x}'
 
 # ─── GLOBAL SLIDER STYLESHEET ───
-SLIDER_STYLESHEET = """
-QSlider {
-    border: none;
-    outline: none;
-}
-
-QSlider::groove:horizontal {
-    height: 6px;
-    background: #e0e0e0;
-    border-radius: 3px;
-}
-
-QSlider::sub-page:horizontal {
-    background: #007AFF;
-    border-radius: 3px;
-}
-
-QSlider::add-page:horizontal {
-    background: #e0e0e0;
-    border-radius: 3px;
-}
-
-QSlider::handle:horizontal {
-    width: 18px;
-    height: 18px;
-    margin: -6px 0;
-    background: #007AFF;
-    border-radius: 9px;
-}
-"""
 
 def _get_slider_multiplier(min_val, max_val, target_steps=1000):
     """Calculate multiplier to achieve smooth slider dragging.

@@ -14,6 +14,7 @@ from PyQt5.QtWidgets import (
 )
 from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QFont
+from .utils import VERTICAL_SCROLLBAR_STYLESHEET
 
 
 class InfoTab(QWidget):
@@ -58,34 +59,7 @@ class InfoTab(QWidget):
         # Create scrollable area
         scroll_area = QScrollArea()
         scroll_area.setWidgetResizable(True)
-        scroll_area.setStyleSheet("""
-            QScrollArea {
-                border: none;
-                background-color: white;
-            }
-            QScrollBar:vertical {
-                border: none;
-                background-color: #f0f0f0;
-                width: 15px;
-                margin: 0px 0px 0px 0px;
-            }
-            QScrollBar::handle:vertical {
-                background-color: #0066CC;
-                border-radius: 7px;
-                min-height: 20px;
-            }
-            QScrollBar::handle:vertical:hover {
-                background-color: #0051a8;
-            }
-            QScrollBar::add-line:vertical {
-                border: none;
-                background: none;
-            }
-            QScrollBar::sub-line:vertical {
-                border: none;
-                background: none;
-            }
-        """)
+        scroll_area.setStyleSheet(VERTICAL_SCROLLBAR_STYLESHEET)
         
         # Create content widget for scroll area
         content_widget = QWidget()

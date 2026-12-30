@@ -18,7 +18,7 @@ WHAT THIS SERVES:
 IMPORT NOTE:
 -----------
 This module imports from tabs.utils for shared components:
-- SLIDER_STYLESHEET: Consistent slider styling
+- HORIZONTAL_SLIDER_STYLESHEET: Consistent slider styling
 - _get_slider_multiplier(): Smooth slider dragging
 - CollapsibleSection: Reusable collapsible section widget
 """
@@ -37,7 +37,7 @@ from PyQt5.QtGui import QFont
 # SERVES: Provides backend functionality to configuration UI
 import cam_discovery
 
-from .utils import SLIDER_STYLESHEET, _get_slider_multiplier, CollapsibleSection, ToggleSwitchWidget
+from .utils import HORIZONTAL_SLIDER_STYLESHEET, VERTICAL_SCROLLBAR_STYLESHEET, _get_slider_multiplier, CollapsibleSection, ToggleSwitchWidget
 
 VERTICAL_SPACE_BETWEEN_ELEMENTS=10
 
@@ -347,48 +347,7 @@ class ConfTab(QWidget):
 
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
-        scroll.setStyleSheet("""
-            QScrollArea {
-                background-color: #f5f5f5;
-                border: none;
-            }
-            QScrollBar:vertical {
-                border: none;
-                background-color: #f5f5f5;
-                width: 20px;
-                margin: 0px;
-            }
-            QScrollBar::handle:vertical {
-                background-color: #007AFF;
-                border: 1px solid #0051d5;
-                border-radius: 8px;
-                min-height: 30px;
-                margin: 3px 2px;
-            }
-            QScrollBar::handle:vertical:hover {
-                background-color: #0051d5;
-                border: 1px solid #003d9e;
-            }
-            QScrollBar::handle:vertical:pressed {
-                background-color: #003d9e;
-                border: 1px solid #002570;
-            }
-            QScrollBar::up-arrow:vertical {
-                width: 0px;
-                height: 0px;
-            }
-            QScrollBar::down-arrow:vertical {
-                width: 0px;
-                height: 0px;
-            }
-            QScrollBar::add-line:vertical {
-                height: 0px;
-            }
-            QScrollBar::sub-line:vertical {
-                height: 0px;
-            }
-            }
-        """)
+        scroll.setStyleSheet(VERTICAL_SCROLLBAR_STYLESHEET)
         scroll_widget = QWidget()
         scroll_widget.setStyleSheet("background-color: #f5f5f5;")
         scroll_layout = QVBoxLayout()
@@ -432,7 +391,7 @@ class ConfTab(QWidget):
 
         )
         self.polling_interval_slider.setTickPosition(QSlider.NoTicks)
-        self.polling_interval_slider.setStyleSheet(SLIDER_STYLESHEET)
+        self.polling_interval_slider.setStyleSheet(HORIZONTAL_SLIDER_STYLESHEET)
 
         polling_interval = self.config.get_int('gps', 'general', 'polling_interval', default=2)
         slider_pos = self._value_to_slider_pos(polling_interval, self.GPS_GENERAL_POLLING_INTERVAL_MIN, self.GPS_GENERAL_POLLING_INTERVAL_STEP)
@@ -491,7 +450,7 @@ class ConfTab(QWidget):
 
         )
         self.font_size_slider.setTickPosition(QSlider.NoTicks)
-        self.font_size_slider.setStyleSheet(SLIDER_STYLESHEET)
+        self.font_size_slider.setStyleSheet(HORIZONTAL_SLIDER_STYLESHEET)
 
         font_size = self.config.get_int('gps', 'coordinates', 'font_size', default=65)
         slider_pos = self._value_to_slider_pos(font_size, self.GPS_COORDINATES_FONT_SIZE_MIN, self.GPS_COORDINATES_FONT_SIZE_STEP)
@@ -567,7 +526,7 @@ class ConfTab(QWidget):
 
         )
         self.meta_font_size_slider.setTickPosition(QSlider.NoTicks)
-        self.meta_font_size_slider.setStyleSheet(SLIDER_STYLESHEET)
+        self.meta_font_size_slider.setStyleSheet(HORIZONTAL_SLIDER_STYLESHEET)
 
         try:
             meta_font_size = self.config.get_int('gps', 'metadata', 'font_size', default=12)
@@ -674,7 +633,7 @@ class ConfTab(QWidget):
 
         )
         self.bg_brightness_slider.setTickPosition(QSlider.NoTicks)
-        self.bg_brightness_slider.setStyleSheet(SLIDER_STYLESHEET)
+        self.bg_brightness_slider.setStyleSheet(HORIZONTAL_SLIDER_STYLESHEET)
 
         saved_brightness = self.config.get_int('gps', 'background', 'brightness', default=0)
         slider_pos = self._value_to_slider_pos(saved_brightness, self.GPS_BACKGROUND_BRIGHTNESS_MIN, self.GPS_BACKGROUND_BRIGHTNESS_STEP)
@@ -741,7 +700,7 @@ class ConfTab(QWidget):
 
         )
         self.pan_step_pixels_slider.setTickPosition(QSlider.NoTicks)
-        self.pan_step_pixels_slider.setStyleSheet(SLIDER_STYLESHEET)
+        self.pan_step_pixels_slider.setStyleSheet(HORIZONTAL_SLIDER_STYLESHEET)
 
         pan_step_pixels = self.config.get_int('map', 'general', 'pan_step_pixels', default=16)
         slider_pos = self._value_to_slider_pos(pan_step_pixels, self.MAP_GENERAL_PAN_STEP_MIN, self.MAP_GENERAL_PAN_STEP_STEP)
@@ -862,7 +821,7 @@ class ConfTab(QWidget):
 
         )
         self.path_width_slider.setTickPosition(QSlider.NoTicks)
-        self.path_width_slider.setStyleSheet(SLIDER_STYLESHEET)
+        self.path_width_slider.setStyleSheet(HORIZONTAL_SLIDER_STYLESHEET)
 
         path_width = self.config.get_int('map', 'record', 'path_width', default=1)
         slider_pos = self._value_to_slider_pos(path_width, self.MAP_RECORD_PATH_WIDTH_MIN, self.MAP_RECORD_PATH_WIDTH_STEP)
@@ -900,7 +859,7 @@ class ConfTab(QWidget):
 
         )
         self.position_radius_slider.setTickPosition(QSlider.NoTicks)
-        self.position_radius_slider.setStyleSheet(SLIDER_STYLESHEET)
+        self.position_radius_slider.setStyleSheet(HORIZONTAL_SLIDER_STYLESHEET)
 
         position_radius = self.config.get_int('map', 'record', 'position_radius', default=2)
         slider_pos = self._value_to_slider_pos(position_radius, self.MAP_RECORD_POSITION_RADIUS_MIN, self.MAP_RECORD_POSITION_RADIUS_STEP)
@@ -938,7 +897,7 @@ class ConfTab(QWidget):
 
         )
         self.position_font_size_slider.setTickPosition(QSlider.NoTicks)
-        self.position_font_size_slider.setStyleSheet(SLIDER_STYLESHEET)
+        self.position_font_size_slider.setStyleSheet(HORIZONTAL_SLIDER_STYLESHEET)
 
         position_font_size = self.config.get_int('map', 'record', 'position_font_size', default=8)
         slider_pos = self._value_to_slider_pos(position_font_size, self.MAP_RECORD_POSITION_FONT_SIZE_MIN, self.MAP_RECORD_POSITION_FONT_SIZE_STEP)
@@ -1001,7 +960,7 @@ class ConfTab(QWidget):
 
         )
         self.grace_period_slider.setTickPosition(QSlider.NoTicks)
-        self.grace_period_slider.setStyleSheet(SLIDER_STYLESHEET)
+        self.grace_period_slider.setStyleSheet(HORIZONTAL_SLIDER_STYLESHEET)
 
         slider_pos = self._value_to_slider_pos(saved_grace_period, self.CAM_GENERAL_GRACE_PERIOD_MIN, self.CAM_GENERAL_GRACE_PERIOD_STEP)
         self.grace_period_slider.blockSignals(True)
@@ -1051,7 +1010,7 @@ class ConfTab(QWidget):
 
         )
         self.camera_label_font_size_slider.setTickPosition(QSlider.NoTicks)
-        self.camera_label_font_size_slider.setStyleSheet(SLIDER_STYLESHEET)
+        self.camera_label_font_size_slider.setStyleSheet(HORIZONTAL_SLIDER_STYLESHEET)
 
         slider_pos = self._value_to_slider_pos(saved_label_font_size, self.CAM_LABEL_FONT_SIZE_MIN, self.CAM_LABEL_FONT_SIZE_STEP)
         self.camera_label_font_size_slider.blockSignals(True)

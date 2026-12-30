@@ -1,0 +1,25 @@
+ABSOLUTE RULE: NO COMMITS WITHOUT EXPLICIT USER INSTRUCTION
+
+VIOLATIONS OF THIS RULE:
+- Running `git commit` without user saying "commit" or "push"
+- Running `git push` without user saying "push"
+- Assuming code change is "done" means it's approved for commit
+- Committing after testing passes
+- Committing after fixes work
+- Committing for any reason without explicit instruction
+
+ONLY COMMIT IF USER EXPLICITLY SAYS ONE OF THESE:
+- "commit"
+- "commit this"
+- "commit and push"
+- "push"
+- "save"
+
+AFTER CODE CHANGE, ALWAYS:
+1. Test thoroughly
+2. Show results
+3. STOP - DO NOT COMMIT
+4. Wait for user instruction
+5. Only then run git commit/push
+
+This rule applies EVERY TIME, NO EXCEPTIONS.
