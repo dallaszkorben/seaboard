@@ -426,13 +426,25 @@ class CamTab(QWidget):
                     except:
                         font_big = ImageFont.load_default()
                     
+                    # PURPOSE: Get accurate text bounding box for centering
+                    # WHY: textbbox needs to account for text position, not just (0,0)
+                    # WHEN: When rendering NO SIGNAL text overlay
+                    # SERVES: Proper text centering with correct vertical alignment
                     bbox = draw.textbbox((0, 0), "NO SIGNAL", font=font_big)
                     tw = bbox[2] - bbox[0]
                     th = bbox[3] - bbox[1]
+                    text_offset_top = bbox[1]  # Top offset from baseline
+                    
                     x = (img.width - tw) // 2
                     y = (img.height - th) // 2
+                    
+                    # Draw white background box
                     draw.rectangle([(x-10, y-10), (x+tw+10, y+th+10)], fill=(255,255,255))
-                    draw.text((x, y), "NO SIGNAL", fill=(0,0,0), font=font_big)
+                    
+                    # Draw text with proper vertical adjustment
+                    # Adjust y position by text_offset_top to align text properly within box
+                    text_y = y - text_offset_top
+                    draw.text((x, text_y), "NO SIGNAL", fill=(0,0,0), font=font_big)
                 
                 # NOW pad to cell size (only if we have a REAL frame, not placeholder)
                 if frame_data and not is_stale:
