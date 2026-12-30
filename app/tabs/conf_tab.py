@@ -276,8 +276,8 @@ class ConfTab(QWidget):
                 padding: 2px 2px;
                 border: 4px solid {border_color};
                 border-radius: 4px;
-                min-width: 24px;
-                max-width: 24px;
+                min-width: 32px;
+                max-width: 32px;
                 min-height: 24px;
                 max-height: 24px;
             }}
