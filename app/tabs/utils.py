@@ -315,9 +315,13 @@ class CollapsibleSection(QFrame):
         self.content_widget.setLayout(self.content_layout)
         self.content_widget.setStyleSheet("background-color: white; border: 1px solid #ddd; border-radius: 6px;")
         
-        # Size policy for proper expansion
+        # Size policy for proper sizing (Preferred, not Expanding)
+        # PURPOSE: Content only takes space it needs, doesn't expand to fill available space
+        # WHY: Prevents large gaps when other sections are collapsed
+        # WHEN: During widget initialization
+        # SERVES: Proper layout behavior for collapsible sections
         from PyQt5.QtWidgets import QSizePolicy
-        self.content_widget.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        self.content_widget.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
         
         main_layout.addWidget(self.content_widget)
         self.setLayout(main_layout)

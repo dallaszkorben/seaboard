@@ -135,6 +135,39 @@ class ConfigLoaderYAML:
         current[keys[-1]] = value
         self._save_to_file()
     
+    def set_multiple(self, updates):
+        """
+        PURPOSE: Set multiple config values and save only once
+        WHY: Prevents redundant file I/O when saving many settings at once
+        WHEN: Called from save_config() to batch all updates together
+        SERVES: Significantly reduces disk writes (from 16 to 1 when saving CONF tab)
+        
+        Args:
+            updates: List of tuples (path_tuple, value) where path_tuple is ('key', 'subkey', ...)
+        
+        Example:
+            config.set_multiple([
+                (('gps', 'coordinates', 'font_size'), 120),
+                (('gps', 'coordinates', 'color'), 'yellow'),
+                (('map', 'record', 'path_color'), 'RED'),
+            ])
+        """
+        # Set all values without saving
+        for path, value in updates:
+            keys = list(path)
+            # Navigate/create path to parent
+            current = self.config
+            for key in keys[:-1]:
+                if key not in current:
+                    current[key] = {}
+                current = current[key]
+            
+            # Set final value
+            current[keys[-1]] = value
+        
+        # Save once after all updates
+        self._save_to_file()
+    
     def get_int(self, *path, default=0):
         """
         Get integer value from nested config

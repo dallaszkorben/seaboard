@@ -273,10 +273,13 @@ class ConfTab(QWidget):
                 color: {text_color};
                 font-size: 10px;
                 font-weight: bold;
-                padding: 8px 12px;
+                padding: 2px 2px;
                 border: 4px solid {border_color};
-                border-radius: 6px;
-                min-width: 50px;
+                border-radius: 4px;
+                min-width: 24px;
+                max-width: 24px;
+                min-height: 24px;
+                max-height: 24px;
             }}
             QPushButton:hover {{
                 border: 4px solid #007AFF;
@@ -522,7 +525,7 @@ class ConfTab(QWidget):
         }
 
         for color_name, color_hex in colors.items():
-            btn = QPushButton(color_name.upper())
+            btn = QPushButton()
             text_color = '#000000' if color_name in ['yellow', 'white', 'cyan', 'lime'] else '#FFFFFF'
             is_selected = saved_coord_color == color_name
             btn.setStyleSheet(self._get_color_button_stylesheet(color_hex, text_color, is_selected))
@@ -593,7 +596,7 @@ class ConfTab(QWidget):
         self.meta_color_buttons = {}
 
         for color_name, color_hex in colors.items():
-            btn = QPushButton(color_name.upper())
+            btn = QPushButton()
             text_color = '#000000' if color_name in ['yellow', 'white', 'cyan', 'lime'] else '#FFFFFF'
             is_selected = saved_meta_color == color_name
             btn.setStyleSheet(self._get_color_button_stylesheet(color_hex, text_color, is_selected))
@@ -639,7 +642,7 @@ class ConfTab(QWidget):
             rgb_max = self.hsv_to_rgb(hsv[0], hsv[1], hsv[2])
             rgb_hex = f"#{rgb_max[0]:02x}{rgb_max[1]:02x}{rgb_max[2]:02x}"
 
-            btn = QPushButton(color_name.upper())
+            btn = QPushButton()
             is_selected = saved_bg_color == color_name
             btn.setStyleSheet(self._get_color_button_stylesheet(rgb_hex, '#FFFFFF', is_selected))
             # Connect button click
@@ -824,7 +827,7 @@ class ConfTab(QWidget):
         }
 
         for color_name, color_hex in rec_colors.items():
-            btn = QPushButton(color_name.upper())
+            btn = QPushButton()
             text_color = '#000000' if color_name in ['YELLOW', 'CYAN'] else '#FFFFFF'
             is_selected = saved_rec_color == color_name
             # Use unified stylesheet template
@@ -1077,7 +1080,7 @@ class ConfTab(QWidget):
         colors = {'white': '#FFFFFF', 'yellow': '#FFFF00', 'cyan': '#00FFFF', 'lime': '#00FF00', 'red': '#FF0000'}
 
         for color_name, color_hex in colors.items():
-            btn = QPushButton(color_name.upper())
+            btn = QPushButton()
             is_selected = saved_label_color == color_name
             text_color = '#000000' if color_name in ['white', 'yellow', 'cyan', 'lime'] else '#FFFFFF'
             btn.setStyleSheet(self._get_color_button_stylesheet(color_hex, text_color, is_selected))
@@ -1630,41 +1633,44 @@ class ConfTab(QWidget):
 
     def save_config(self):
         """Save configuration to file (called on every change)"""
-        # PURPOSE: Persist all configuration changes to YAML file
-        # WHY: Config system migrated from INI to YAML hierarchical structure
+        # PURPOSE: Persist all configuration changes to YAML file in one write
+        # WHY: Config system migrated from INI to YAML; batch updates reduce disk I/O
         # WHEN: Called whenever any setting changes (slider, color, toggle, etc.)
         # SERVES: Automatic config persistence without manual save button
+
+        # Collect all updates
+        updates = []
 
         # GPS polling interval - convert slider position to actual value
         polling_slider_pos = self.polling_interval_slider.value()
         polling_interval = self._slider_pos_to_value(polling_slider_pos, self.GPS_GENERAL_POLLING_INTERVAL_MIN, self.GPS_GENERAL_POLLING_INTERVAL_STEP)
-        self.config.set_value('gps', 'general', 'polling_interval', value=polling_interval)
+        updates.append((('gps', 'general', 'polling_interval'), polling_interval))
 
         # DMS decimals
-        self.config.set_value('gps', 'coordinates', 'show_dms_decimals', value=self.dms_switch.isChecked())
+        updates.append((('gps', 'coordinates', 'show_dms_decimals'), self.dms_switch.isChecked()))
 
         # Coordinate font size - convert slider position to actual value
         coord_font_size = self._slider_pos_to_value(self.font_size_slider.value(), self.GPS_COORDINATES_FONT_SIZE_MIN, self.GPS_COORDINATES_FONT_SIZE_STEP)
-        self.config.set_value('gps', 'coordinates', 'font_size', value=coord_font_size)
+        updates.append((('gps', 'coordinates', 'font_size'), coord_font_size))
 
         # Coordinate color
-        self.config.set_value('gps', 'coordinates', 'color', value=self.selected_coord_color)
+        updates.append((('gps', 'coordinates', 'color'), self.selected_coord_color))
 
         # Metadata font size - convert slider position to actual value
         meta_font_size = self._slider_pos_to_value(self.meta_font_size_slider.value(), self.GPS_METADATA_FONT_SIZE_MIN, self.GPS_METADATA_FONT_SIZE_STEP)
-        self.config.set_value('gps', 'metadata', 'font_size', value=meta_font_size)
+        updates.append((('gps', 'metadata', 'font_size'), meta_font_size))
 
         # Metadata color
-        self.config.set_value('gps', 'metadata', 'color', value=self.selected_meta_color)
+        updates.append((('gps', 'metadata', 'color'), self.selected_meta_color))
 
         # Background color and brightness - convert slider position to actual value
-        self.config.set_value('gps', 'background', 'color', value=self.selected_bg_color)
+        updates.append((('gps', 'background', 'color'), self.selected_bg_color))
         bg_brightness = self._slider_pos_to_value(self.bg_brightness_slider.value(), self.GPS_BACKGROUND_BRIGHTNESS_MIN, self.GPS_BACKGROUND_BRIGHTNESS_STEP)
-        self.config.set_value('gps', 'background', 'brightness', value=bg_brightness)
+        updates.append((('gps', 'background', 'brightness'), bg_brightness))
 
         # Map pan step
         pan_step_value = self._slider_pos_to_value(self.pan_step_pixels_slider.value(), self.MAP_GENERAL_PAN_STEP_MIN, self.MAP_GENERAL_PAN_STEP_STEP)
-        self.config.set_value('map', 'general', 'pan_step_pixels', value=pan_step_value)
+        updates.append((('map', 'general', 'pan_step_pixels'), pan_step_value))
 
         # Map recording settings
         # PURPOSE: Save time-based sampling as integer (strip 's' suffix)
@@ -1672,31 +1678,30 @@ class ConfTab(QWidget):
         # WHEN: Called when user changes time selection or any other setting
         # SERVES: Convert "15s" to 15 for YAML storage
         time_value = int(self.selected_time.rstrip('s'))
-        self.config.set_value('map', 'record', 'time_based_sampling', value=time_value)
-        self.config.set_value('map', 'record', 'path_color', value=self.selected_rec_color)
+        updates.append((('map', 'record', 'time_based_sampling'), time_value))
+        updates.append((('map', 'record', 'path_color'), self.selected_rec_color))
 
         # Position radius - convert slider position to actual value
         position_radius_value = self._slider_pos_to_value(self.position_radius_slider.value(), self.MAP_RECORD_POSITION_RADIUS_MIN, self.MAP_RECORD_POSITION_RADIUS_STEP)
-        self.config.set_value('map', 'record', 'position_radius', value=position_radius_value)
+        updates.append((('map', 'record', 'position_radius'), position_radius_value))
 
         # Position font size - convert slider position to actual value
         position_font_size_value = self._slider_pos_to_value(self.position_font_size_slider.value(), self.MAP_RECORD_POSITION_FONT_SIZE_MIN, self.MAP_RECORD_POSITION_FONT_SIZE_STEP)
-        self.config.set_value('map', 'record', 'position_font_size', value=position_font_size_value)
+        updates.append((('map', 'record', 'position_font_size'), position_font_size_value))
 
         # Path width - convert slider position to actual value
         path_width_value = self._slider_pos_to_value(self.path_width_slider.value(), self.MAP_RECORD_PATH_WIDTH_MIN, self.MAP_RECORD_PATH_WIDTH_STEP)
-        self.config.set_value('map', 'record', 'path_width', value=path_width_value)
+        updates.append((('map', 'record', 'path_width'), path_width_value))
 
         # Camera settings (label font size and color)
         # Camera label font size - convert slider position to actual value
         camera_label_font_size_value = self._slider_pos_to_value(self.camera_label_font_size_slider.value(), self.CAM_LABEL_FONT_SIZE_MIN, self.CAM_LABEL_FONT_SIZE_STEP)
-        self.config.set_value('cam', 'label', 'font_size', value=camera_label_font_size_value)
+        updates.append((('cam', 'label', 'font_size'), camera_label_font_size_value))
 
-        # Save selected camera label color
-        # PURPOSE: Persist camera label color selection to config
-        # WHY: set_camera_label_color() sets self.selected_camera_label_color when user clicks
-        # WHEN: Called on every config save to persist user's color choice
-        # SERVES: Save camera label color to YAML config file
-        self.config.set_value('cam', 'label', 'color', value=self.selected_camera_label_color)
+        # Camera label color
+        updates.append((('cam', 'label', 'color'), self.selected_camera_label_color))
+
+        # Save all updates in one write
+        self.config.set_multiple(updates)
 
 
