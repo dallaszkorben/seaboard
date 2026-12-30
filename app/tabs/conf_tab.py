@@ -238,12 +238,12 @@ class ConfTab(QWidget):
         WHY: Actual value needs to map back to slider position for initialization
         WHEN: When setting initial slider value from config
         SERVES: Converts actual configuration value to discrete slider position
-        
+
         Args:
             value: Actual configuration value
             min_val: Minimum value
             step: Step increment
-        
+
         Returns:
             Slider position (0, 1, 2...)
         """
@@ -255,12 +255,12 @@ class ConfTab(QWidget):
         WHY: Ensures all color buttons maintain consistent styling including rounded corners
         WHEN: Called when creating or updating color button styles
         SERVES: Single source of truth for color button appearance
-        
+
         Args:
             bg_color_hex: Background color in hex format
             text_color: Text color (black or white)
             is_selected: Whether button is currently selected
-        
+
         Returns:
             Complete stylesheet string with all properties
         """
@@ -1308,7 +1308,7 @@ class ConfTab(QWidget):
 
     def on_rec_color_selected(self, color_name):
         """Handle recording path color selection
-        
+
         PURPOSE: Update map.record.path_color buttons with unified styling template
         WHY: Prevents style loss when updating; maintains rounded corners and sizing
         WHEN: User clicks a recording path color button
@@ -1456,14 +1456,14 @@ class ConfTab(QWidget):
 
     def set_camera_label_color(self, color_name):
         """Set camera label color and update button styling
-        
+
         PURPOSE: Update cam.label.color buttons with unified styling template
         WHY: Prevents style loss when updating; maintains rounded corners and sizing
         WHEN: User clicks a camera label color button
         SERVES: Consistent color button appearance across all CONF tab sections
         """
         self.selected_camera_label_color = color_name
-        
+
         # Update button styling
         colors = {'white': '#FFFFFF', 'yellow': '#FFFF00', 'cyan': '#00FFFF', 'lime': '#00FF00', 'red': '#FF0000'}
 
@@ -1582,8 +1582,9 @@ class ConfTab(QWidget):
                 rotation_layout.addStretch()
                 layout.addLayout(rotation_layout)
 
-            # Add stretch to push cameras to top
-            layout.addStretch()
+            # Temporarily removed: layout.addStretch()
+            # This was causing 200px gap when Camera section collapsed
+            # Need to verify if removing it breaks layout in other ways
 
     def set_camera_rotation(self, camera_name, angle):
         """Set camera rotation and update button styling"""
